@@ -1,0 +1,49 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: 'VOS General Service Monitoring',
+  slug: 'vos-general-service-monitoring-app',
+  scheme: 'vosgsm',
+  version: '1.0.0',
+  orientation: 'portrait',
+  icon: './assets/icon.png',
+  userInterfaceStyle: 'light',
+  ios: {
+    supportsTablet: true,
+    bundleIdentifier: 'com.vos.generalservicemonitoring',
+  },
+  android: {
+    package: 'com.vos.generalservicemonitoring',
+    adaptiveIcon: {
+      backgroundColor: '#1B4332',
+      foregroundImage: './assets/android-icon-foreground.png',
+    },
+    predictiveBackGestureEnabled: false,
+  },
+  web: {
+    bundler: 'metro',
+    favicon: './assets/favicon.png',
+  },
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        imageWidth: 200,
+        backgroundColor: '#1B4332',
+      },
+    ],
+  ],
+  extra: {
+    authDisabled: process.env.NEXT_PUBLIC_AUTH_DISABLED === 'true',
+    apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://vtc:8093',
+    springApiBaseUrl: process.env.SPRING_API_BASE_URL ?? 'http://vtc:8089',
+    cookieSecure: process.env.COOKIE_SECURE === 'true',
+    directusBaseUrl: process.env.DIRECTUS_BASE_URL ?? 'http://vtc:8095',
+    directusStaticToken: process.env.DIRECTUS_STATIC_TOKEN ?? '',
+    directusInvoicePdfFolderId: process.env.DIRECTUS_INVOICE_PDF_FOLDER_ID ?? '',
+  },
+});
