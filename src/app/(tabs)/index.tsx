@@ -18,6 +18,7 @@ import {
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 
+import { ActivityFeed } from '../../components/ActivityFeed';
 import { useActivities } from '../../context/ActivityContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
@@ -283,45 +284,8 @@ export default function HomeTabScreen() {
         </Pressable>
       )}
 
-      {/* Logged Activities (only real user-submitted activities) */}
-      {activities.length > 0 && (
-        <View style={styles.activitiesSection}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Logged Activities</Text>
-            <Text style={styles.sectionCount}>{activities.length}</Text>
-          </View>
-          <View style={styles.activitiesCard}>
-            {activities.map((act, idx) => (
-              <View
-                key={String(act.activity_id)}
-                style={[
-                  styles.activityRow,
-                  idx < activities.length - 1 && styles.activityRowBorder,
-                ]}
-              >
-                <View style={styles.activityTop}>
-                  <Text style={styles.activityName}>{act.name}</Text>
-                </View>
-                <Text style={styles.activityReq}>Requested by {act.requested_by}</Text>
-                {Boolean(act.description) && (
-                  <Text style={styles.activityDesc} numberOfLines={2}>
-                    {act.description}
-                  </Text>
-                )}
-                {((act.attachments && act.attachments.length > 0) || act.attachment_name) && (
-                  <View style={styles.activityMetaRow}>
-                    <Text style={styles.activityAttach}>
-                      {act.attachments && act.attachments.length > 1
-                        ? `${act.attachments.length} attachments`
-                        : act.attachments?.[0]?.name ?? act.attachment_name}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
+      {/* Logged Activities Feed */}
+      <ActivityFeed activities={activities} />
     </ScrollView>
   );
 }
@@ -635,83 +599,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.inkMuted,
     fontVariant: ['tabular-nums'],
-  },
-  activitiesSection: {
-    gap: spacing.sm,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  sectionCount: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.inkMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  activitiesCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  activityRow: {
-    padding: spacing.md,
-    gap: 3,
-  },
-  activityRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  activityTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  activityName: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  activityTime: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  activityReq: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.accent,
-  },
-  activityDesc: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.inkSecondary,
-    marginTop: 2,
-  },
-  activityMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  activityMeta: {
-    fontSize: 11,
-    color: colors.inkMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  activityAttach: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkSecondary,
   },
 });
