@@ -59,7 +59,7 @@ function getScreenTitle(pathname: string): string {
 
 export default function TabsLayout() {
   const { session, isHydrating } = useAuth();
-  const { isOnline, isSyncing, pendingCount, triggerSync } = useOffline();
+  const { isOnline, isServerReachable, isSyncing, pendingCount, triggerSync } = useOffline();
   const { isTimedIn, gpsWarning, retryGps } = useAttendance();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
@@ -89,9 +89,14 @@ export default function TabsLayout() {
         <StatusBar style="light" />
         <AppHeader title={getScreenTitle(pathname)} onOpenDrawer={() => setDrawerOpen(true)} />
 
-        {(!isOnline || pendingCount > 0) && (
-          <View style={[styles.syncBar, !isOnline && styles.syncBarOffline]}>
-            {!isOnline ? (
+        {(!isOnline || !isServerReachable || pendingCount > 0) && (
+          <View
+            style={[
+              styles.syncBar,
+              (!isOnline || !isServerReachable) && styles.syncBarOffline,
+            ]}
+          >
+            {!isOnline || !isServerReachable ? (
               <WifiOff size={14} color={colors.accent} strokeWidth={2} />
             ) : (
               <CloudUpload size={14} color={colors.ink} strokeWidth={2} />
@@ -99,13 +104,17 @@ export default function TabsLayout() {
             <Text style={styles.syncBarText} numberOfLines={1}>
               {!isOnline
                 ? pendingCount > 0
-                  ? `Offline · ${pendingCount} pending sync`
+                  ? `Offline · ${pendingCount} queued for auto-sync`
                   : 'Offline · Saving locally'
-                : isSyncing
-                  ? `Syncing ${pendingCount} item${pendingCount === 1 ? '' : 's'}...`
-                  : `${pendingCount} pending item${pendingCount === 1 ? '' : 's'} ready to sync`}
+                : !isServerReachable
+                  ? pendingCount > 0
+                    ? `Waiting for VOS server · ${pendingCount} queued`
+                    : 'VOS server unreachable · Saving locally'
+                  : isSyncing
+                    ? `Connected · Auto-syncing ${pendingCount} item${pendingCount === 1 ? '' : 's'}...`
+                    : `Connected · ${pendingCount} item${pendingCount === 1 ? '' : 's'} queued`}
             </Text>
-            {isOnline && pendingCount > 0 && !isSyncing && (
+            {isOnline && isServerReachable && pendingCount > 0 && !isSyncing && (
               <Pressable onPress={triggerSync} style={styles.syncNowBtn}>
                 <Text style={styles.syncNowText}>Sync</Text>
               </Pressable>

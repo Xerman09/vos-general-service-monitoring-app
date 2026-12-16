@@ -10,11 +10,41 @@ import React, {
 import { AppState, Platform } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 
+import { env } from '../config/env';
 import { loadSyncQueue } from '../services/offlineStore';
 import { runOfflineSync } from '../services/syncEngine';
 
+const SERVER_PING_TIMEOUT_MS = 3000;
+const AUTO_SYNC_POLL_MS = 15000;
+
+async function pingVosServer(): Promise<boolean> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SERVER_PING_TIMEOUT_MS);
+
+  try {
+    if (Platform.OS === 'web') {
+      const res = await fetch('/api/health', { signal: controller.signal });
+      if (!res.ok) return false;
+      const data = (await res.json().catch(() => null)) as { reachable?: boolean } | null;
+      return Boolean(data?.reachable);
+    }
+
+    const base = (env.directusBaseUrl || env.apiBaseUrl || 'http://vtc:8093').replace(/\/$/, '');
+    const res = await fetch(`${base}/server/ping`, {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 interface OfflineContextValue {
   isOnline: boolean;
+  isServerReachable: boolean;
   isSyncing: boolean;
   pendingCount: number;
   lastSyncedAt: number | null;
@@ -27,12 +57,14 @@ const OfflineContext = createContext<OfflineContextValue | null>(null);
 
 export function OfflineProvider({ children }: { children: React.ReactNode }) {
   const [isOnline, setIsOnline] = useState(true);
+  const [isServerReachable, setIsServerReachable] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [syncVersion, setSyncVersion] = useState(0);
 
-  const wasOnlineRef = useRef(true);
+  const wasServerReachableRef = useRef(false);
+  const isOnlineRef = useRef(true);
 
   const refreshPendingCount = useCallback(async () => {
     const queue = await loadSyncQueue();
@@ -48,42 +80,76 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
         setLastSyncedAt(Date.now());
         setSyncVersion((v) => v + 1);
       }
+      if (result.hadErrors) {
+        setIsServerReachable(false);
+        wasServerReachableRef.current = false;
+      }
     } finally {
       setIsSyncing(false);
     }
   }, []);
 
-  // Hydrate pending count on mount
+  /**
+   * Checks real connectivity to the VOS server (`http://vtc:8093`) and
+   * automatically flushes the offline queue the instant the server is reachable.
+   */
+  const checkServerAndAutoSync = useCallback(async () => {
+    if (!isOnlineRef.current) {
+      setIsServerReachable(false);
+      wasServerReachableRef.current = false;
+      return;
+    }
+
+    const reachable = await pingVosServer();
+    const prevReachable = wasServerReachableRef.current;
+    wasServerReachableRef.current = reachable;
+    setIsServerReachable(reachable);
+
+    if (reachable) {
+      const queue = await loadSyncQueue();
+      setPendingCount(queue.length);
+      if (queue.length > 0 || !prevReachable) {
+        await triggerSync();
+      }
+    }
+  }, [triggerSync]);
+
+  // Initial hydrate & server probe
   useEffect(() => {
     refreshPendingCount();
-  }, [refreshPendingCount]);
+    checkServerAndAutoSync();
+  }, [refreshPendingCount, checkServerAndAutoSync]);
 
-  // Monitor network connectivity (Native NetInfo + Web online/offline)
+  // Listen to ALL network changes (including Wi-Fi <-> Cellular interface switches)
   useEffect(() => {
     const unsubscribe = NetInfo.addEventListener((state) => {
-      const connected = Boolean(state.isConnected && state.isInternetReachable !== false);
-      const prev = wasOnlineRef.current;
-      wasOnlineRef.current = connected;
+      const connected = Boolean(state.isConnected);
+      isOnlineRef.current = connected;
       setIsOnline(connected);
 
-      if (!prev && connected) {
-        triggerSync();
+      if (connected) {
+        checkServerAndAutoSync();
+      } else {
+        setIsServerReachable(false);
+        wasServerReachableRef.current = false;
       }
     });
 
     let onWebOnline: (() => void) | null = null;
     let onWebOffline: (() => void) | null = null;
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      isOnlineRef.current = window.navigator.onLine;
       setIsOnline(window.navigator.onLine);
-      wasOnlineRef.current = window.navigator.onLine;
       onWebOnline = () => {
-        wasOnlineRef.current = true;
+        isOnlineRef.current = true;
         setIsOnline(true);
-        triggerSync();
+        checkServerAndAutoSync();
       };
       onWebOffline = () => {
-        wasOnlineRef.current = false;
+        isOnlineRef.current = false;
         setIsOnline(false);
+        setIsServerReachable(false);
+        wasServerReachableRef.current = false;
       };
       window.addEventListener('online', onWebOnline);
       window.addEventListener('offline', onWebOffline);
@@ -96,30 +162,31 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
         if (onWebOffline) window.removeEventListener('offline', onWebOffline);
       }
     };
-  }, [triggerSync]);
+  }, [checkServerAndAutoSync]);
 
-  // Also sync whenever the app returns to foreground while online
+  // Probe server & auto-sync whenever the app returns to the foreground
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active' && wasOnlineRef.current) {
-        triggerSync();
+      if (nextState === 'active') {
+        checkServerAndAutoSync();
       }
     });
     return () => sub.remove();
-  }, [triggerSync]);
+  }, [checkServerAndAutoSync]);
 
-  // Periodic background retry every 30s if online and queue has pending items
+  // While there are pending items, probe VOS server every 15s and auto-sync immediately once reachable
   useEffect(() => {
-    if (!isOnline || pendingCount === 0) return;
+    if (pendingCount === 0) return;
     const timer = setInterval(() => {
-      triggerSync();
-    }, 30000);
+      checkServerAndAutoSync();
+    }, AUTO_SYNC_POLL_MS);
     return () => clearInterval(timer);
-  }, [isOnline, pendingCount, triggerSync]);
+  }, [pendingCount, checkServerAndAutoSync]);
 
   const value = useMemo(
     () => ({
       isOnline,
+      isServerReachable,
       isSyncing,
       pendingCount,
       lastSyncedAt,
@@ -127,7 +194,16 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
       triggerSync,
       refreshPendingCount,
     }),
-    [isOnline, isSyncing, pendingCount, lastSyncedAt, syncVersion, triggerSync, refreshPendingCount]
+    [
+      isOnline,
+      isServerReachable,
+      isSyncing,
+      pendingCount,
+      lastSyncedAt,
+      syncVersion,
+      triggerSync,
+      refreshPendingCount,
+    ]
   );
 
   return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>;
