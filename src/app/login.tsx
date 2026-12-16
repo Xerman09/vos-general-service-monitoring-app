@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -45,6 +46,8 @@ function getErrorMeta(code: AuthErrorCode): {
 export default function LoginScreen() {
   const { session, signIn } = useAuth();
   const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const { width } = useWindowDimensions();
+  const isWideWeb = Platform.OS === 'web' && width > 560;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -79,28 +82,32 @@ export default function LoginScreen() {
   const errorMeta = errorState ? getErrorMeta(errorState.code) : null;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <StatusBar style="light" />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    <View style={[styles.outerBackdrop, isWideWeb && styles.outerBackdropWide]}>
+      <SafeAreaView
+        style={[styles.shell, isWideWeb && styles.shellMobileFrame]}
+        edges={['top', 'bottom']}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+        <StatusBar style="light" />
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          {/* Executive Navy Architectural Hero Band */}
-          <View style={styles.heroBand}>
-            <View style={styles.heroInner}>
-              <View style={styles.topStrip}>
-                <View style={styles.envIndicator}>
-                  <View style={styles.statusDot} />
-                  <Text style={styles.envStripText}>{hostLabel.toUpperCase()}</Text>
-                </View>
-                <Text style={styles.topMeta}>VOS · FIELD OPS</Text>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Top Status Strip */}
+            <View style={styles.topStrip}>
+              <View style={styles.envIndicator}>
+                <View style={styles.statusDot} />
+                <Text style={styles.envStripText}>{hostLabel.toUpperCase()}</Text>
               </View>
+              <Text style={styles.topMeta}>VOS · FIELD OPS</Text>
+            </View>
 
+            {/* Brand + Editorial Heading */}
+            <View style={styles.mainBlock}>
               <View style={styles.brandHeader}>
                 <VosLogo size={48} variant="lockup" tone="dark" />
               </View>
@@ -108,195 +115,196 @@ export default function LoginScreen() {
               <View style={styles.headingBlock}>
                 <Text style={styles.heading}>Sign in</Text>
                 <Text style={styles.subheading}>
-                  Access VOS General Service Monitoring with your employee directory account.
+                  Enter your VOS employee credentials to continue.
                 </Text>
               </View>
-            </View>
-          </View>
 
-          {/* Elevated Crisp White Form Surface */}
-          <View style={styles.bodySection}>
-            <View style={styles.formCard}>
-              {/* Email Field */}
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>EMPLOYEE EMAIL</Text>
-                <View
-                  style={[
-                    styles.inputWrapper,
-                    focusedField === 'email' && styles.inputWrapperFocused,
-                  ]}
-                >
-                  <Ionicons
-                    name="mail-outline"
-                    size={18}
-                    color={focusedField === 'email' ? colors.brand : colors.inkMuted}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.input}
-                    value={email}
-                    onChangeText={(text) => {
-                      setEmail(text);
-                      if (errorState) setErrorState(null);
-                    }}
-                    placeholder="name@company.com"
-                    placeholderTextColor={colors.inkMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="email-address"
-                    textContentType="emailAddress"
-                    returnKeyType="next"
-                    onFocus={() => setFocusedField('email')}
-                    onBlur={() => setFocusedField(null)}
-                    onSubmitEditing={() => passwordInputRef.current?.focus()}
-                    editable={!submitting}
-                  />
-                </View>
-              </View>
-
-              {/* Password Field */}
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>PASSWORD</Text>
-                <View
-                  style={[
-                    styles.inputWrapper,
-                    focusedField === 'password' && styles.inputWrapperFocused,
-                  ]}
-                >
-                  <Ionicons
-                    name="key-outline"
-                    size={18}
-                    color={focusedField === 'password' ? colors.brand : colors.inkMuted}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    ref={passwordInputRef}
-                    style={styles.input}
-                    value={password}
-                    onChangeText={(text) => {
-                      setPassword(text);
-                      if (errorState) setErrorState(null);
-                    }}
-                    placeholder="Enter password"
-                    placeholderTextColor={colors.inkMuted}
-                    secureTextEntry={!showPassword}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    textContentType="password"
-                    returnKeyType="done"
-                    onFocus={() => setFocusedField('password')}
-                    onBlur={() => setFocusedField(null)}
-                    onSubmitEditing={handleSubmit}
-                    editable={!submitting}
-                  />
-                  <Pressable
-                    onPress={() => setShowPassword((prev) => !prev)}
-                    hitSlop={10}
-                    style={styles.eyeButton}
-                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              {/* Layered Midnight Navy Form Card */}
+              <View style={styles.formCard}>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>EMPLOYEE EMAIL</Text>
+                  <View
+                    style={[
+                      styles.inputWrapper,
+                      focusedField === 'email' && styles.inputWrapperFocused,
+                    ]}
                   >
                     <Ionicons
-                      name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                      size={19}
-                      color={colors.inkSecondary}
+                      name="mail-outline"
+                      size={18}
+                      color={focusedField === 'email' ? colors.borderFocus : colors.inkMuted}
+                      style={styles.inputIcon}
                     />
-                  </Pressable>
-                </View>
-              </View>
-
-              {/* Inline Structured Error Banner */}
-              {errorState && errorMeta && (
-                <View
-                  style={[
-                    styles.errorBanner,
-                    errorMeta.tone === 'warning' ? styles.errorBannerWarning : styles.errorBannerDanger,
-                  ]}
-                  accessibilityRole="alert"
-                >
-                  <Ionicons
-                    name={errorMeta.icon}
-                    size={18}
-                    color={errorMeta.tone === 'warning' ? colors.accent : colors.danger}
-                    style={styles.errorIcon}
-                  />
-                  <View style={styles.errorTextWrap}>
-                    <Text
-                      style={[
-                        styles.errorTitle,
-                        { color: errorMeta.tone === 'warning' ? '#92400E' : colors.danger },
-                      ]}
-                    >
-                      {errorMeta.title}
-                    </Text>
-                    <Text style={styles.errorMessage}>{errorState.message}</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={email}
+                      onChangeText={(text) => {
+                        setEmail(text);
+                        if (errorState) setErrorState(null);
+                      }}
+                      placeholder="name@company.com"
+                      placeholderTextColor={colors.inkMuted}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="email-address"
+                      textContentType="emailAddress"
+                      returnKeyType="next"
+                      onFocus={() => setFocusedField('email')}
+                      onBlur={() => setFocusedField(null)}
+                      onSubmitEditing={() => passwordInputRef.current?.focus()}
+                      editable={!submitting}
+                    />
                   </View>
                 </View>
-              )}
 
-              {/* Primary Submit Button */}
-              <Pressable
-                onPress={handleSubmit}
-                disabled={submitting}
-                style={({ pressed }) => [
-                  styles.submitButton,
-                  pressed && !submitting && styles.submitButtonPressed,
-                  submitting && styles.submitButtonDisabled,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Sign in"
-              >
-                {submitting ? (
-                  <ActivityIndicator size="small" color={colors.inkOnBrand} />
-                ) : (
-                  <>
-                    <Text style={styles.submitButtonText}>Sign in</Text>
-                    <Ionicons name="arrow-forward" size={17} color={colors.accent} />
-                  </>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>PASSWORD</Text>
+                  <View
+                    style={[
+                      styles.inputWrapper,
+                      focusedField === 'password' && styles.inputWrapperFocused,
+                    ]}
+                  >
+                    <Ionicons
+                      name="key-outline"
+                      size={18}
+                      color={focusedField === 'password' ? colors.borderFocus : colors.inkMuted}
+                      style={styles.inputIcon}
+                    />
+                    <TextInput
+                      ref={passwordInputRef}
+                      style={styles.input}
+                      value={password}
+                      onChangeText={(text) => {
+                        setPassword(text);
+                        if (errorState) setErrorState(null);
+                      }}
+                      placeholder="Enter password"
+                      placeholderTextColor={colors.inkMuted}
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      textContentType="password"
+                      returnKeyType="done"
+                      onFocus={() => setFocusedField('password')}
+                      onBlur={() => setFocusedField(null)}
+                      onSubmitEditing={handleSubmit}
+                      editable={!submitting}
+                    />
+                    <Pressable
+                      onPress={() => setShowPassword((prev) => !prev)}
+                      hitSlop={10}
+                      style={styles.eyeButton}
+                      accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      <Ionicons
+                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                        size={19}
+                        color={colors.inkSecondary}
+                      />
+                    </Pressable>
+                  </View>
+                </View>
+
+                {errorState && errorMeta && (
+                  <View
+                    style={[
+                      styles.errorBanner,
+                      errorMeta.tone === 'warning' ? styles.errorBannerWarning : styles.errorBannerDanger,
+                    ]}
+                    accessibilityRole="alert"
+                  >
+                    <Ionicons
+                      name={errorMeta.icon}
+                      size={18}
+                      color={errorMeta.tone === 'warning' ? colors.accent : colors.danger}
+                      style={styles.errorIcon}
+                    />
+                    <View style={styles.errorTextWrap}>
+                      <Text
+                        style={[
+                          styles.errorTitle,
+                          { color: errorMeta.tone === 'warning' ? colors.accent : colors.danger },
+                        ]}
+                      >
+                        {errorMeta.title}
+                      </Text>
+                      <Text style={styles.errorMessage}>{errorState.message}</Text>
+                    </View>
+                  </View>
                 )}
-              </Pressable>
+
+                <Pressable
+                  onPress={handleSubmit}
+                  disabled={submitting}
+                  style={({ pressed }) => [
+                    styles.submitButton,
+                    pressed && !submitting && styles.submitButtonPressed,
+                    submitting && styles.submitButtonDisabled,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Sign in"
+                >
+                  {submitting ? (
+                    <ActivityIndicator size="small" color={colors.inkOnBrand} />
+                  ) : (
+                    <>
+                      <Text style={styles.submitButtonText}>Sign in</Text>
+                      <Ionicons name="arrow-forward" size={17} color={colors.inkOnBrand} />
+                    </>
+                  )}
+                </Pressable>
+              </View>
             </View>
 
-            {/* Footer */}
             <View style={styles.footer}>
               <Text style={styles.footerText}>VOS Employee Directory · {hostLabel}</Text>
             </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  outerBackdrop: {
     flex: 1,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.ground,
+  },
+  outerBackdropWide: {
+    backgroundColor: colors.backdrop,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+  },
+  shell: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: colors.ground,
+  },
+  shellMobileFrame: {
+    maxWidth: 440,
+    maxHeight: 900,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    overflow: 'hidden',
   },
   flex: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    backgroundColor: colors.ground,
-  },
-  heroBand: {
-    backgroundColor: colors.brand,
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: 56,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.brandBorder,
-  },
-  heroInner: {
-    width: '100%',
-    maxWidth: 440,
-    alignSelf: 'center',
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xl,
+    justifyContent: 'space-between',
   },
   topStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: spacing.xl,
   },
   envIndicator: {
     flexDirection: 'row',
@@ -313,42 +321,35 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.9,
-    color: colors.inkOnBrandMuted,
+    color: colors.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
   topMeta: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 1.2,
-    color: colors.inkOnBrandMuted,
-    opacity: 0.8,
+    color: colors.inkMuted,
+  },
+  mainBlock: {
+    paddingVertical: spacing.xl,
   },
   brandHeader: {
-    marginBottom: spacing.xl,
+    marginBottom: spacing.xxl,
   },
   headingBlock: {
     gap: 6,
+    marginBottom: spacing.xl,
   },
   heading: {
     fontSize: 30,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: -0.8,
-    color: colors.inkOnBrand,
+    color: colors.ink,
   },
   subheading: {
     fontSize: 14,
     lineHeight: 21,
-    color: colors.inkOnBrandMuted,
-  },
-  bodySection: {
-    flex: 1,
-    paddingHorizontal: spacing.xl,
-    marginTop: -34,
-    paddingBottom: spacing.xl,
-    width: '100%',
-    maxWidth: 488,
-    alignSelf: 'center',
-    justifyContent: 'space-between',
+    color: colors.inkSecondary,
   },
   formCard: {
     backgroundColor: colors.surface,
@@ -359,12 +360,12 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   fieldGroup: {
-    gap: 7,
+    gap: 8,
   },
   fieldLabel: {
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 1.1,
+    letterSpacing: 1.2,
     color: colors.inkSecondary,
   },
   inputWrapper: {
@@ -374,12 +375,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.ground,
-    paddingHorizontal: 12,
+    backgroundColor: colors.surfaceInput,
+    paddingHorizontal: 14,
   },
   inputWrapperFocused: {
-    borderColor: colors.brand,
-    backgroundColor: colors.surface,
+    borderColor: colors.borderFocus,
+    backgroundColor: '#0A1B33',
   },
   inputIcon: {
     marginRight: 10,
@@ -424,12 +425,12 @@ const styles = StyleSheet.create({
   errorMessage: {
     fontSize: 13,
     lineHeight: 18,
-    color: colors.inkSecondary,
+    color: colors.ink,
   },
   submitButton: {
     height: 50,
     borderRadius: radius.md,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.brandMuted,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -441,7 +442,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.99 }],
   },
   submitButtonDisabled: {
-    opacity: 0.72,
+    opacity: 0.7,
   },
   submitButtonText: {
     fontSize: 15,
@@ -451,7 +452,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     alignItems: 'center',
-    paddingTop: spacing.xl,
+    paddingTop: spacing.lg,
   },
   footerText: {
     fontSize: 11,

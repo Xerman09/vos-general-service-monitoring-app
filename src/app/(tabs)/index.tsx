@@ -175,10 +175,10 @@ export default function HomeTabScreen() {
               accessibilityLabel="Time In"
             >
               {isPunching ? (
-                <ActivityIndicator size="small" color={colors.brand} />
+                <ActivityIndicator size="small" color={colors.inkOnBrand} />
               ) : (
                 <>
-                  <Ionicons name="locate-outline" size={19} color={colors.brand} />
+                  <Ionicons name="locate-outline" size={19} color={colors.inkOnBrand} />
                   <Text style={styles.primaryBtnText}>Time In</Text>
                 </>
               )}
@@ -244,7 +244,7 @@ export default function HomeTabScreen() {
             </View>
             <View style={styles.gpsViewLink}>
               <Text style={styles.gpsViewText}>Trail</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.brand} />
+              <Ionicons name="chevron-forward" size={14} color={colors.accent} />
             </View>
           </View>
 
@@ -496,25 +496,25 @@ const styles = StyleSheet.create({
   primaryBtn: {
     height: 50,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.brandMuted,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   primaryBtnPressed: {
-    backgroundColor: colors.brandTint,
+    backgroundColor: colors.brandPressed,
     transform: [{ scale: 0.99 }],
   },
   primaryBtnText: {
     fontSize: 15,
-    fontWeight: '800',
-    color: colors.brand,
+    fontWeight: '700',
+    color: colors.inkOnBrand,
   },
   timeOutBtn: {
     height: 50,
     borderRadius: radius.md,
-    backgroundColor: colors.danger,
+    backgroundColor: colors.dangerSolid,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
   gpsViewText: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.brand,
+    color: colors.accent,
   },
   gpsStatsRow: {
     flexDirection: 'row',
@@ -681,7 +681,7 @@ const styles = StyleSheet.create({
   activityReq: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.brand,
+    color: colors.accent,
   },
   activityDesc: {
     fontSize: 12,

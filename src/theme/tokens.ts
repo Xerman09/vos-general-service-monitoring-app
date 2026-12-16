@@ -1,40 +1,45 @@
 export const colors = {
-  // Ground & Surfaces (Crisp Cool Platinum + Pure White)
-  ground: '#F3F5F9',
-  surface: '#FFFFFF',
-  surfaceSubtle: '#E9EEF5',
-  surfacePressed: '#DFE6F0',
+  // Deep Midnight Navy Layered Surfaces (Full Dark Blue Luxury Theme)
+  backdrop: '#040B16', // Outer studio backdrop on wide web screens
+  ground: '#071426', // Primary app canvas (Deep Midnight Navy)
+  surface: '#0E2038', // Elevated card surface (Slate Navy)
+  surfaceElevated: '#132947', // Raised interactive surface / header / dock
+  surfaceInput: '#09172B', // Recessed input well
+  surfaceSubtle: '#112540', // Pill / chip surface
+  surfacePressed: '#19355B', // Tactile pressed surface
 
-  // Hairline Structural Borders
-  border: '#DDE3EC',
-  borderStrong: '#C2CCE0',
+  // Specular Hairline Borders (crisp, non-neon)
+  border: 'rgba(148, 179, 219, 0.14)',
+  borderStrong: 'rgba(148, 179, 219, 0.28)',
+  borderFocus: '#3B82F6',
 
-  // Executive Dark Blue Brand System
-  brand: '#0B1F3A', // Deep Executive Navy (Primary)
-  brandElevated: '#122B4F', // Elevated Navy surface
-  brandPressed: '#071528', // Tactile pressed navy
-  brandMuted: '#1E467A', // Mid Navy / secondary interactive
-  brandTint: '#E8EFF8', // Subtle cool-blue tint
-  brandBorder: '#1B3A63', // Hairline border on dark navy surfaces
+  // Brand Dark Blue & Royal Cobalt Accents
+  brand: '#0B1F3A',
+  brandElevated: '#132947',
+  brandPressed: '#1D4ED8',
+  brandMuted: '#2563EB', // Primary interactive Royal Cobalt
+  brandTint: 'rgba(37, 99, 235, 0.16)',
+  brandBorder: 'rgba(148, 179, 219, 0.16)',
 
-  // Refined Signal Accent (Brushed Gold)
-  accent: '#D99A26',
-  accentTint: '#FEF7E6',
-  accentBorder: '#F7DFA8',
+  // Brushed Gold Precision Signal Accent
+  accent: '#E5A93C',
+  accentTint: 'rgba(229, 169, 60, 0.14)',
+  accentBorder: 'rgba(229, 169, 60, 0.34)',
 
-  // Typography Ink
-  ink: '#0F172A',
-  inkSecondary: '#475569',
-  inkMuted: '#7B8AA0',
+  // High-Contrast Typography Ink
+  ink: '#F1F5F9', // Crisp Ice White
+  inkSecondary: '#94A3B8', // Muted Slate Blue
+  inkMuted: '#64748B', // Quiet Steel
   inkOnBrand: '#F8FAFC',
-  inkOnBrandMuted: '#9FB3CE',
+  inkOnBrandMuted: '#94A3B8',
 
   // Semantic
-  danger: '#B91C1C',
-  dangerTint: '#FEF2F2',
-  dangerBorder: '#FECACA',
-  success: '#15803D',
-  successTint: '#ECFDF3',
+  danger: '#F87171',
+  dangerSolid: '#DC2626',
+  dangerTint: 'rgba(220, 38, 38, 0.16)',
+  dangerBorder: 'rgba(248, 113, 113, 0.32)',
+  success: '#34D399',
+  successTint: 'rgba(16, 185, 129, 0.14)',
 } as const;
 
 export const spacing = {
@@ -47,9 +52,9 @@ export const spacing = {
 } as const;
 
 export const radius = {
-  sm: 6,
-  md: 10,
-  lg: 14,
-  xl: 18,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
   pill: 999,
 } as const;

@@ -14,7 +14,7 @@ export default function RootLayout() {
       <AuthProvider>
         <AttendanceProvider>
           <ActivityProvider>
-            <StatusBar style="dark" />
+            <StatusBar style="light" />
             <Stack
               screenOptions={{
                 headerShown: false,

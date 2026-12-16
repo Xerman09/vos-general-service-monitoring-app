@@ -1,8 +1,16 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { StatusBar } from 'expo-status-bar';
 import { Redirect, Tabs, router, usePathname } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '../../components/AppHeader';
@@ -41,7 +49,7 @@ const BOTTOM_TABS: BottomTabConfig[] = [
   {
     name: 'create',
     href: '/create',
-    label: 'Log',
+    label: 'Add',
     icon: 'add',
     activeIcon: 'add',
     isCenterAction: true,
@@ -63,11 +71,11 @@ const BOTTOM_TABS: BottomTabConfig[] = [
 ];
 
 function getScreenTitle(pathname: string): string {
-  if (pathname === '/monitor') return 'Monitoring';
-  if (pathname === '/create') return 'New Entry';
+  if (pathname === '/monitor') return 'GPS Monitor';
+  if (pathname === '/create') return 'Add Activity';
   if (pathname === '/alerts') return 'Alerts';
   if (pathname === '/profile') return 'Profile';
-  return 'General Service';
+  return 'VOS Monitoring';
 }
 
 export default function TabsLayout() {
@@ -75,12 +83,15 @@ export default function TabsLayout() {
   const { isTimedIn, gpsWarning, retryGps } = useAttendance();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
+  const { width } = useWindowDimensions();
+
+  const isWideWeb = Platform.OS === 'web' && width > 560;
 
   if (isHydrating) {
     return (
       <View style={styles.splashContainer}>
-        <VosLogo size={52} variant="mark" />
-        <ActivityIndicator size="small" color={colors.brand} style={styles.splashSpinner} />
+        <VosLogo size={54} variant="mark" tone="dark" />
+        <ActivityIndicator size="small" color={colors.accent} style={styles.splashSpinner} />
       </View>
     );
   }
@@ -90,97 +101,122 @@ export default function TabsLayout() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <StatusBar style="light" />
-      <AppHeader title={getScreenTitle(pathname)} onOpenDrawer={() => setDrawerOpen(true)} />
+    <View style={[styles.outerBackdrop, isWideWeb && styles.outerBackdropWide]}>
+      <SafeAreaView
+        style={[styles.shell, isWideWeb && styles.shellMobileFrame]}
+        edges={['top', 'bottom']}
+      >
+        <StatusBar style="light" />
+        <AppHeader title={getScreenTitle(pathname)} onOpenDrawer={() => setDrawerOpen(true)} />
 
-      {isTimedIn && gpsWarning && (
-        <View style={styles.gpsAlertBar}>
-          <Ionicons name="warning-outline" size={16} color={colors.danger} />
-          <Text style={styles.gpsAlertText} numberOfLines={2}>
-            {gpsWarning}
-          </Text>
-          <Pressable onPress={retryGps} style={styles.gpsRetryBtn}>
-            <Text style={styles.gpsRetryText}>Retry</Text>
-          </Pressable>
+        {isTimedIn && gpsWarning && (
+          <View style={styles.gpsAlertBar}>
+            <Ionicons name="warning-outline" size={16} color={colors.danger} />
+            <Text style={styles.gpsAlertText} numberOfLines={2}>
+              {gpsWarning}
+            </Text>
+            <Pressable onPress={retryGps} style={styles.gpsRetryBtn}>
+              <Text style={styles.gpsRetryText}>Retry</Text>
+            </Pressable>
+          </View>
+        )}
+
+        <View style={styles.contentWrap}>
+          <Tabs
+            screenOptions={{
+              headerShown: false,
+              tabBarStyle: { display: 'none' },
+              sceneStyle: { backgroundColor: colors.ground },
+            }}
+          >
+            <Tabs.Screen name="index" />
+            <Tabs.Screen name="monitor" />
+            <Tabs.Screen name="create" />
+            <Tabs.Screen name="alerts" />
+            <Tabs.Screen name="profile" />
+          </Tabs>
         </View>
-      )}
 
-      <View style={styles.contentWrap}>
-        <Tabs
-          screenOptions={{
-            headerShown: false,
-            tabBarStyle: { display: 'none' },
-          }}
-        >
-          <Tabs.Screen name="index" />
-          <Tabs.Screen name="monitor" />
-          <Tabs.Screen name="create" />
-          <Tabs.Screen name="alerts" />
-          <Tabs.Screen name="profile" />
-        </Tabs>
-      </View>
+        {/* 5-Button TikTok / Shopee-style Bottom Navigation Dock */}
+        <View style={styles.bottomBar}>
+          {BOTTOM_TABS.map((tab) => {
+            const isActive =
+              tab.href === '/'
+                ? pathname === '/' || pathname === '/index'
+                : pathname === tab.href;
 
-      {/* 5-Button TikTok / Shopee-style Bottom Navigation Bar */}
-      <View style={styles.bottomBar}>
-        {BOTTOM_TABS.map((tab) => {
-          const isActive =
-            tab.href === '/'
-              ? pathname === '/' || pathname === '/index'
-              : pathname === tab.href;
+            if (tab.isCenterAction) {
+              return (
+                <Pressable
+                  key={tab.name}
+                  onPress={() => router.replace(tab.href)}
+                  style={({ pressed }) => [
+                    styles.centerSlot,
+                    pressed && { transform: [{ scale: 0.94 }] },
+                  ]}
+                  accessibilityRole="tab"
+                  accessibilityLabel="Add new activity"
+                  accessibilityState={{ selected: isActive }}
+                >
+                  <View style={[styles.centerButton, isActive && styles.centerButtonActive]}>
+                    <Ionicons name="add" size={24} color={colors.inkOnBrand} />
+                  </View>
+                </Pressable>
+              );
+            }
 
-          if (tab.isCenterAction) {
             return (
               <Pressable
                 key={tab.name}
                 onPress={() => router.replace(tab.href)}
-                style={({ pressed }) => [
-                  styles.centerSlot,
-                  pressed && { transform: [{ scale: 0.94 }] },
-                ]}
+                style={styles.tabSlot}
                 accessibilityRole="tab"
-                accessibilityLabel="Create new monitoring entry"
+                accessibilityLabel={tab.label}
                 accessibilityState={{ selected: isActive }}
               >
-                <View style={[styles.centerButton, isActive && styles.centerButtonActive]}>
-                  <Ionicons name="add" size={24} color={colors.inkOnBrand} />
-                </View>
+                {isActive && <View style={styles.activeIndicator} />}
+                <Ionicons
+                  name={isActive ? tab.activeIcon : tab.icon}
+                  size={21}
+                  color={isActive ? colors.ink : colors.inkMuted}
+                />
+                <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>
+                  {tab.label}
+                </Text>
               </Pressable>
             );
-          }
+          })}
+        </View>
 
-          return (
-            <Pressable
-              key={tab.name}
-              onPress={() => router.replace(tab.href)}
-              style={styles.tabSlot}
-              accessibilityRole="tab"
-              accessibilityLabel={tab.label}
-              accessibilityState={{ selected: isActive }}
-            >
-              <Ionicons
-                name={isActive ? tab.activeIcon : tab.icon}
-                size={21}
-                color={isActive ? colors.brand : colors.inkMuted}
-              />
-              <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>
-                {tab.label}
-              </Text>
-              {isActive && <View style={styles.activeIndicator} />}
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <SideDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
-    </SafeAreaView>
+        <SideDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  outerBackdrop: {
     flex: 1,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.ground,
+  },
+  outerBackdropWide: {
+    backgroundColor: colors.backdrop,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+  },
+  shell: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: colors.ground,
+  },
+  shellMobileFrame: {
+    maxWidth: 440,
+    maxHeight: 900,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    overflow: 'hidden',
   },
   splashContainer: {
     flex: 1,
@@ -215,48 +251,51 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radius.sm,
-    backgroundColor: colors.danger,
+    backgroundColor: colors.dangerSolid,
   },
   gpsRetryText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.surface,
+    color: colors.inkOnBrand,
   },
   bottomBar: {
-    height: 62,
+    height: 70,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
     backgroundColor: colors.surface,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingBottom: 6,
+    paddingTop: 4,
   },
   tabSlot: {
     flex: 1,
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
     position: 'relative',
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
     color: colors.inkMuted,
     letterSpacing: 0.2,
+    lineHeight: 14,
   },
   tabLabelActive: {
-    color: colors.brand,
+    color: colors.ink,
     fontWeight: '700',
   },
   activeIndicator: {
     position: 'absolute',
-    top: 0,
-    width: 22,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: colors.brand,
+    top: -4,
+    width: 24,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: colors.accent,
   },
   centerSlot: {
     flex: 1,
@@ -264,14 +303,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   centerButton: {
-    width: 48,
-    height: 36,
+    width: 50,
+    height: 38,
     borderRadius: radius.md,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.brandMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.brandBorder,
+    borderWidth: 1,
+    borderColor: 'rgba(147, 197, 253, 0.35)',
   },
   centerButtonActive: {
     backgroundColor: colors.brandPressed,

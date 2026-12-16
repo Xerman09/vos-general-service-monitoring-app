@@ -36,6 +36,7 @@ export default function AddActivityScreen() {
   const [requestedBy, setRequestedBy] = useState('');
   const [description, setDescription] = useState('');
   const [attachment, setAttachment] = useState<ActivityAttachmentDraft | null>(null);
+  const [focusedField, setFocusedField] = useState<'name' | 'requestedBy' | 'description' | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [successNote, setSuccessNote] = useState<string | null>(null);
@@ -104,7 +105,6 @@ export default function AddActivityScreen() {
 
     setSubmitting(true);
     try {
-      // Silently capture current GPS coordinates and exact timestamp in the background
       let lat = currentCoords?.latitude ?? null;
       let lng = currentCoords?.longitude ?? null;
       if (lat === null || lng === null) {
@@ -153,15 +153,16 @@ export default function AddActivityScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerBlock}>
-          <Text style={styles.title}>Add Activity</Text>
+          <Text style={styles.kicker}>SERVICE LOG</Text>
+          <Text style={styles.title}>New Activity</Text>
           <Text style={styles.subtitle}>
-            Enter the activity details and optional photo attachment.
+            Record work performed and attach supporting photo documentation.
           </Text>
         </View>
 
         {successNote && (
           <View style={styles.successBanner}>
-            <Ionicons name="checkmark-circle-outline" size={18} color={colors.brand} />
+            <Ionicons name="checkmark-circle" size={18} color={colors.success} />
             <Text style={styles.successText}>{successNote}</Text>
             <Pressable onPress={() => router.replace('/')} style={styles.viewBtn}>
               <Text style={styles.viewBtnText}>View</Text>
@@ -172,50 +173,87 @@ export default function AddActivityScreen() {
         <View style={styles.card}>
           {/* 1. Activity Name */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>ACTIVITY NAME *</Text>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={(t) => {
-                setName(t);
-                if (formError) setFormError(null);
-              }}
-              placeholder="e.g. Generator oil inspection"
-              placeholderTextColor={colors.inkMuted}
-              editable={!submitting}
-            />
+            <Text style={styles.label}>ACTIVITY NAME</Text>
+            <View
+              style={[
+                styles.inputShell,
+                focusedField === 'name' && styles.inputShellFocused,
+              ]}
+            >
+              <Ionicons
+                name="briefcase-outline"
+                size={17}
+                color={focusedField === 'name' ? colors.borderFocus : colors.inkMuted}
+              />
+              <TextInput
+                style={styles.inputInner}
+                value={name}
+                onChangeText={(t) => {
+                  setName(t);
+                  if (formError) setFormError(null);
+                }}
+                placeholder="e.g. Generator oil inspection"
+                placeholderTextColor={colors.inkMuted}
+                onFocus={() => setFocusedField('name')}
+                onBlur={() => setFocusedField(null)}
+                editable={!submitting}
+              />
+            </View>
           </View>
 
           {/* 2. Requested By */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>REQUESTED BY *</Text>
-            <TextInput
-              style={styles.input}
-              value={requestedBy}
-              onChangeText={(t) => {
-                setRequestedBy(t);
-                if (formError) setFormError(null);
-              }}
-              placeholder="Name or department"
-              placeholderTextColor={colors.inkMuted}
-              editable={!submitting}
-            />
+            <Text style={styles.label}>REQUESTED BY</Text>
+            <View
+              style={[
+                styles.inputShell,
+                focusedField === 'requestedBy' && styles.inputShellFocused,
+              ]}
+            >
+              <Ionicons
+                name="person-outline"
+                size={17}
+                color={focusedField === 'requestedBy' ? colors.borderFocus : colors.inkMuted}
+              />
+              <TextInput
+                style={styles.inputInner}
+                value={requestedBy}
+                onChangeText={(t) => {
+                  setRequestedBy(t);
+                  if (formError) setFormError(null);
+                }}
+                placeholder="Name or department"
+                placeholderTextColor={colors.inkMuted}
+                onFocus={() => setFocusedField('requestedBy')}
+                onBlur={() => setFocusedField(null)}
+                editable={!submitting}
+              />
+            </View>
           </View>
 
           {/* 3. Description */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>DESCRIPTION</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              value={description}
-              onChangeText={setDescription}
-              placeholder="Work performed, observations, or remarks..."
-              placeholderTextColor={colors.inkMuted}
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-              editable={!submitting}
-            />
+            <View
+              style={[
+                styles.textAreaShell,
+                focusedField === 'description' && styles.inputShellFocused,
+              ]}
+            >
+              <TextInput
+                style={styles.textAreaInner}
+                value={description}
+                onChangeText={setDescription}
+                placeholder="Work performed, observations, or remarks..."
+                placeholderTextColor={colors.inkMuted}
+                multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+                onFocus={() => setFocusedField('description')}
+                onBlur={() => setFocusedField(null)}
+                editable={!submitting}
+              />
+            </View>
           </View>
 
           {/* 4. Attachment */}
@@ -228,7 +266,7 @@ export default function AddActivityScreen() {
                   <Text style={styles.attachmentName} numberOfLines={1}>
                     {attachment.fileName}
                   </Text>
-                  <Text style={styles.attachmentSub}>Ready to upload</Text>
+                  <Text style={styles.attachmentSub}>Photo attached</Text>
                 </View>
                 <Pressable
                   onPress={() => setAttachment(null)}
@@ -246,7 +284,7 @@ export default function AddActivityScreen() {
                     onPress={captureFromCamera}
                     style={({ pressed }) => [styles.attachBtn, pressed && styles.attachBtnPressed]}
                   >
-                    <Ionicons name="camera-outline" size={18} color={colors.brand} />
+                    <Ionicons name="camera-outline" size={18} color={colors.ink} />
                     <Text style={styles.attachBtnText}>Camera</Text>
                   </Pressable>
                 )}
@@ -254,7 +292,7 @@ export default function AddActivityScreen() {
                   onPress={pickFromGallery}
                   style={({ pressed }) => [styles.attachBtn, pressed && styles.attachBtnPressed]}
                 >
-                  <Ionicons name="image-outline" size={18} color={colors.brand} />
+                  <Ionicons name="image-outline" size={18} color={colors.ink} />
                   <Text style={styles.attachBtnText}>Choose Photo</Text>
                 </Pressable>
               </View>
@@ -282,8 +320,8 @@ export default function AddActivityScreen() {
               <ActivityIndicator size="small" color={colors.inkOnBrand} />
             ) : (
               <>
-                <Ionicons name="checkmark-outline" size={19} color={colors.inkOnBrand} />
                 <Text style={styles.submitBtnText}>Save Activity</Text>
+                <Ionicons name="arrow-forward" size={17} color={colors.inkOnBrand} />
               </>
             )}
           </Pressable>
@@ -299,24 +337,29 @@ const styles = StyleSheet.create({
   },
   container: {
     padding: spacing.lg,
+    paddingBottom: spacing.xl,
     gap: spacing.lg,
-    maxWidth: 640,
-    width: '100%',
-    alignSelf: 'center',
   },
   headerBlock: {
-    gap: 4,
+    gap: 3,
+  },
+  kicker: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.4,
+    color: colors.accent,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '700',
-    letterSpacing: -0.5,
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.6,
     color: colors.ink,
   },
   subtitle: {
     fontSize: 13,
     lineHeight: 19,
     color: colors.inkSecondary,
+    marginTop: 2,
   },
   successBanner: {
     flexDirection: 'row',
@@ -325,56 +368,81 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.brandMuted,
-    backgroundColor: colors.brandTint,
+    borderColor: 'rgba(52, 211, 153, 0.35)',
+    backgroundColor: colors.successTint,
   },
   successText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
-    color: colors.brand,
+    color: colors.success,
   },
   viewBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: radius.sm,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
   },
   viewBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.inkOnBrand,
+    color: colors.ink,
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.lg,
   },
   fieldGroup: {
-    gap: 7,
+    gap: 8,
   },
   label: {
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 1,
+    letterSpacing: 1.2,
     color: colors.inkSecondary,
   },
-  input: {
-    minHeight: 46,
+  inputShell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 48,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.ground,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    backgroundColor: colors.surfaceInput,
+    paddingHorizontal: 14,
+  },
+  inputShellFocused: {
+    borderColor: colors.borderFocus,
+    backgroundColor: '#0A1B33',
+  },
+  inputInner: {
+    flex: 1,
     fontSize: 14,
     color: colors.ink,
+    paddingVertical: 0,
   },
-  textArea: {
-    minHeight: 96,
+  textAreaShell: {
+    minHeight: 104,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceInput,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  textAreaInner: {
+    flex: 1,
+    minHeight: 80,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.ink,
   },
   attachButtonsRow: {
     flexDirection: 'row',
@@ -382,24 +450,24 @@ const styles = StyleSheet.create({
   },
   attachBtn: {
     flex: 1,
-    height: 46,
+    height: 48,
     borderRadius: radius.md,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: colors.borderStrong,
-    backgroundColor: colors.ground,
+    backgroundColor: colors.surfaceInput,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   attachBtnPressed: {
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.surfaceElevated,
   },
   attachBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.brand,
+    color: colors.ink,
   },
   attachmentPreview: {
     flexDirection: 'row',
@@ -409,7 +477,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.ground,
+    backgroundColor: colors.surfaceInput,
   },
   thumb: {
     width: 48,
@@ -427,7 +495,7 @@ const styles = StyleSheet.create({
   },
   attachmentSub: {
     fontSize: 11,
-    color: colors.inkMuted,
+    color: colors.success,
     marginTop: 2,
   },
   removeBtn: {
@@ -437,7 +505,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 11,
+    padding: 12,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.dangerBorder,
@@ -452,11 +520,12 @@ const styles = StyleSheet.create({
   submitBtn: {
     height: 50,
     borderRadius: radius.md,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.brandMuted,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    marginTop: 2,
   },
   submitBtnPressed: {
     backgroundColor: colors.brandPressed,
@@ -468,6 +537,7 @@ const styles = StyleSheet.create({
   submitBtnText: {
     fontSize: 15,
     fontWeight: '700',
+    letterSpacing: 0.2,
     color: colors.inkOnBrand,
   },
 });

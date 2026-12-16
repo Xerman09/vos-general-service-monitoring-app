@@ -14,7 +14,7 @@ export function EmptyState({ icon, title, description }: EmptyStateProps) {
   return (
     <View style={styles.card}>
       <View style={styles.iconWrap}>
-        <Ionicons name={icon} size={24} color={colors.brand} />
+        <Ionicons name={icon} size={24} color={colors.accent} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>
@@ -25,7 +25,7 @@ export function EmptyState({ icon, title, description }: EmptyStateProps) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
     paddingVertical: spacing.xxl,
@@ -34,10 +34,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconWrap: {
-    width: 48,
-    height: 48,
+    width: 50,
+    height: 50,
     borderRadius: radius.md,
-    backgroundColor: colors.brandTint,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.md,
@@ -54,6 +56,6 @@ const styles = StyleSheet.create({
     color: colors.inkSecondary,
     textAlign: 'center',
     marginTop: 6,
-    maxWidth: 300,
+    maxWidth: 290,
   },
 });
