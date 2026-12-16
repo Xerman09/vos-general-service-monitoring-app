@@ -492,9 +492,10 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       }
 
       setCurrentCoords(gpsCheck.coords);
-      const now = new Date();
-      const logDate = getLocalDateString(now);
-      const timestamp = getLocalDateTimeString(now);
+      // Use verified GPS satellite timestamp so phone clock manipulation cannot falsify Time In
+      const gpsDate = new Date(gpsCheck.coords.timestamp || Date.now());
+      const logDate = getLocalDateString(gpsDate);
+      const timestamp = getLocalDateTimeString(gpsDate);
       const departmentId = session.user.user_department ?? 1;
 
       // Try online sync first if online
@@ -618,9 +619,9 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
         return false;
       }
 
-      const now = new Date();
-      const logDate = getLocalDateString(now);
-      const timestamp = getLocalDateTimeString(now);
+      const gpsDate = new Date(coords.timestamp || Date.now());
+      const logDate = getLocalDateString(gpsDate);
+      const timestamp = getLocalDateTimeString(gpsDate);
       const departmentId = session.user.user_department ?? 1;
       const prev = lastTrackedRef.current;
       const dist = prev

@@ -3,13 +3,80 @@ import * as Location from 'expo-location';
 
 import type { GpsCoordinate } from '../types/attendance';
 
+const MAX_CLOCK_SKEW_MS = 2 * 60 * 1000; // 2 minutes max skew between phone clock & GPS satellite time
+
+export type GpsErrorReason =
+  | 'SERVICES_DISABLED'
+  | 'PERMISSION_DENIED'
+  | 'MOCK_LOCATION'
+  | 'CLOCK_TAMPERED'
+  | 'UNAVAILABLE';
+
 export type GpsCheckResult =
   | { ok: true; coords: GpsCoordinate }
-  | { ok: false; reason: 'SERVICES_DISABLED' | 'PERMISSION_DENIED' | 'UNAVAILABLE'; message: string };
+  | { ok: false; reason: GpsErrorReason; message: string };
+
+function isNullIsland(lat: number, lng: number): boolean {
+  return Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001;
+}
+
+function validatePositionIntegrity(
+  position: {
+    coords: { latitude: number; longitude: number; accuracy: number | null; speed: number | null };
+    timestamp: number;
+    mocked?: boolean;
+  }
+): GpsCheckResult {
+  if (position.mocked === true) {
+    return {
+      ok: false,
+      reason: 'MOCK_LOCATION',
+      message:
+        'Fake / Mock GPS detected. Disable Mock Location apps in Developer Options to record attendance.',
+    };
+  }
+
+  const { latitude, longitude, accuracy, speed } = position.coords;
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    isNullIsland(latitude, longitude)
+  ) {
+    return {
+      ok: false,
+      reason: 'UNAVAILABLE',
+      message: 'Invalid GPS coordinates received. Wait for a real satellite fix and try again.',
+    };
+  }
+
+  // On native mobile, compare hardware GPS timestamp against device system clock to catch clock tampering
+  if (Platform.OS !== 'web' && position.timestamp > 0) {
+    const skewMs = Math.abs(Date.now() - position.timestamp);
+    if (skewMs > MAX_CLOCK_SKEW_MS) {
+      return {
+        ok: false,
+        reason: 'CLOCK_TAMPERED',
+        message:
+          'Device clock does not match GPS satellite time. Enable "Automatic date & time" in phone settings.',
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    coords: {
+      latitude,
+      longitude,
+      accuracy: accuracy ?? null,
+      speed: speed ?? null,
+      timestamp: position.timestamp || Date.now(),
+    },
+  };
+}
 
 /**
- * Verifies that GPS is enabled and permission is granted, then returns a live GPS fix.
- * Blocks Time In if GPS is turned off or denied.
+ * Verifies that GPS is enabled, permission is granted, location is NOT mocked,
+ * and device clock matches GPS satellite time.
  */
 export async function requireActiveGpsFix(): Promise<GpsCheckResult> {
   if (Platform.OS === 'web') {
@@ -24,29 +91,33 @@ export async function requireActiveGpsFix(): Promise<GpsCheckResult> {
     return new Promise((resolve) => {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          resolve({
-            ok: true,
-            coords: {
-              latitude: pos.coords.latitude,
-              longitude: pos.coords.longitude,
-              accuracy: pos.coords.accuracy ?? null,
-              speed: pos.coords.speed ?? null,
+          resolve(
+            validatePositionIntegrity({
+              coords: {
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude,
+                accuracy: pos.coords.accuracy ?? null,
+                speed: pos.coords.speed ?? null,
+              },
               timestamp: pos.timestamp || Date.now(),
-            },
-          });
+              mocked: false,
+            })
+          );
         },
         (err) => {
           if (err.code === err.PERMISSION_DENIED) {
             resolve({
               ok: false,
               reason: 'PERMISSION_DENIED',
-              message: 'Location permission is required. Allow GPS access in your browser/device settings to Time In.',
+              message:
+                'Location permission is required. Allow GPS access in your browser/device settings to Time In.',
             });
           } else {
             resolve({
               ok: false,
               reason: 'SERVICES_DISABLED',
-              message: 'Unable to acquire GPS signal. Ensure device location services are turned ON.',
+              message:
+                'Unable to acquire GPS signal. Ensure device location services are turned ON.',
             });
           }
         },
@@ -70,7 +141,8 @@ export async function requireActiveGpsFix(): Promise<GpsCheckResult> {
     return {
       ok: false,
       reason: 'PERMISSION_DENIED',
-      message: 'Location permission was denied. Grant GPS permission to Time In and track movements.',
+      message:
+        'Location permission was denied. Grant GPS permission to Time In and track movements.',
     };
   }
 
@@ -78,16 +150,16 @@ export async function requireActiveGpsFix(): Promise<GpsCheckResult> {
     const position = await Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.High,
     });
-    return {
-      ok: true,
+    return validatePositionIntegrity({
       coords: {
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
         accuracy: position.coords.accuracy ?? null,
         speed: position.coords.speed ?? null,
-        timestamp: position.timestamp || Date.now(),
       },
-    };
+      timestamp: position.timestamp || Date.now(),
+      mocked: position.mocked,
+    });
   } catch {
     return {
       ok: false,
@@ -113,10 +185,11 @@ export interface WatchHandle {
 
 /**
  * Starts continuous GPS movement tracking while the user is timed in.
+ * Rejects any mocked/spoofed GPS readings and reports tampering immediately.
  */
 export async function startGpsWatcher(
   onUpdate: (coords: GpsCoordinate) => void,
-  onError: (reason: 'SERVICES_DISABLED' | 'PERMISSION_DENIED' | 'UNAVAILABLE', message: string) => void
+  onError: (reason: GpsErrorReason, message: string) => void
 ): Promise<WatchHandle | null> {
   if (Platform.OS === 'web') {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -126,13 +199,21 @@ export async function startGpsWatcher(
 
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        onUpdate({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          accuracy: pos.coords.accuracy ?? null,
-          speed: pos.coords.speed ?? null,
+        const checked = validatePositionIntegrity({
+          coords: {
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy ?? null,
+            speed: pos.coords.speed ?? null,
+          },
           timestamp: pos.timestamp || Date.now(),
+          mocked: false,
         });
+        if (!checked.ok) {
+          onError(checked.reason, checked.message);
+          return;
+        }
+        onUpdate(checked.coords);
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
@@ -151,7 +232,10 @@ export async function startGpsWatcher(
 
   const servicesEnabled = await Location.hasServicesEnabledAsync();
   if (!servicesEnabled) {
-    onError('SERVICES_DISABLED', 'GPS is turned OFF. Turn on Location Services immediately while timed in.');
+    onError(
+      'SERVICES_DISABLED',
+      'GPS is turned OFF. Turn on Location Services immediately while timed in.'
+    );
     return null;
   }
 
@@ -167,21 +251,28 @@ export async function startGpsWatcher(
   const sub = await Location.watchPositionAsync(
     {
       accuracy: Location.Accuracy.High,
-      distanceInterval: 10, // battery-smart: wake every 10 meters moved
-      timeInterval: 15000, // or at most every 15 seconds
+      distanceInterval: 10,
+      timeInterval: 15000,
     },
     (pos) => {
-      onUpdate({
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-        accuracy: pos.coords.accuracy ?? null,
-        speed: pos.coords.speed ?? null,
+      const checked = validatePositionIntegrity({
+        coords: {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy ?? null,
+          speed: pos.coords.speed ?? null,
+        },
         timestamp: pos.timestamp || Date.now(),
+        mocked: pos.mocked,
       });
+      if (!checked.ok) {
+        onError(checked.reason, checked.message);
+        return;
+      }
+      onUpdate(checked.coords);
     }
   );
 
-  // Periodic health check on native to detect if user toggled GPS OFF in quick settings
   const healthInterval = setInterval(async () => {
     const stillOn = await Location.hasServicesEnabledAsync().catch(() => false);
     if (!stillOn) {

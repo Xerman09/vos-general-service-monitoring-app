@@ -163,12 +163,20 @@ export async function punchAttendance(params: {
       const existing = existingPayload.data?.[0];
 
       if (existing) {
+        if (existing.time_in && existing.time_out) {
+          return {
+            ok: false,
+            message: 'Attendance for today is already completed and cannot be overwritten.',
+          };
+        }
+        if (existing.time_in && !existing.time_out) {
+          return { ok: true, log: existing, geotag: null };
+        }
         const patchRes = await fetch(`${base}/items/attendance_log/${existing.log_id}`, {
           method: 'PATCH',
           headers,
           body: JSON.stringify({
             time_in: existing.time_in ?? params.timestamp,
-            time_out: null,
             status: 'On Time',
           }),
         });

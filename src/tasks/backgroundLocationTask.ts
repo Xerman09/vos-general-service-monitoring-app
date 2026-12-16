@@ -95,7 +95,15 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(BACKGROUND_GPS_TASK)) {
     }[] = [];
 
     for (const loc of locations) {
+      // Reject Mock / Fake GPS locations in background tracking
+      if (loc.mocked === true) {
+        continue;
+      }
+
       const { latitude, longitude, accuracy } = loc.coords;
+      if (Math.abs(latitude) < 0.0001 && Math.abs(longitude) < 0.0001) {
+        continue;
+      }
       const timestamp = loc.timestamp || Date.now();
 
       // 1. Reject low-accuracy indoor drift spikes

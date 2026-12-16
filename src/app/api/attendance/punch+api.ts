@@ -38,9 +38,13 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    if (typeof body.latitude !== 'number' || typeof body.longitude !== 'number') {
+    if (
+      typeof body.latitude !== 'number' ||
+      typeof body.longitude !== 'number' ||
+      (Math.abs(body.latitude) < 0.0001 && Math.abs(body.longitude) < 0.0001)
+    ) {
       return Response.json(
-        { ok: false, message: 'GPS coordinates are required to record attendance.' },
+        { ok: false, message: 'Valid GPS coordinates are required to record attendance.' },
         { status: 400 }
       );
     }
@@ -71,6 +75,12 @@ export async function POST(request: Request): Promise<Response> {
       const existing = Array.isArray(existingPayload.data) ? existingPayload.data[0] : undefined;
 
       if (existing) {
+        if (existing.time_in && existing.time_out) {
+          return Response.json(
+            { ok: false, message: 'Attendance for today is already completed and cannot be overwritten.' },
+            { status: 409 }
+          );
+        }
         if (existing.time_in && !existing.time_out) {
           return Response.json(
             { ok: true, log: existing, alreadyTimedIn: true },
@@ -82,7 +92,6 @@ export async function POST(request: Request): Promise<Response> {
           headers,
           body: JSON.stringify({
             time_in: existing.time_in ?? body.timestamp,
-            time_out: null,
             status: 'On Time',
           }),
         });
