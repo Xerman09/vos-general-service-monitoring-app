@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { VosLogo } from '../components/VosLogo';
@@ -79,6 +80,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <StatusBar style="light" />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -88,31 +90,32 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Top Utility Strip */}
-          <View style={styles.topStrip}>
-            <View style={styles.envIndicator}>
-              <View style={styles.statusDot} />
-              <Text style={styles.envStripText}>{hostLabel.toUpperCase()}</Text>
+          {/* Executive Navy Architectural Hero Band */}
+          <View style={styles.heroBand}>
+            <View style={styles.heroInner}>
+              <View style={styles.topStrip}>
+                <View style={styles.envIndicator}>
+                  <View style={styles.statusDot} />
+                  <Text style={styles.envStripText}>{hostLabel.toUpperCase()}</Text>
+                </View>
+                <Text style={styles.topMeta}>VOS · FIELD OPS</Text>
+              </View>
+
+              <View style={styles.brandHeader}>
+                <VosLogo size={48} variant="lockup" tone="dark" />
+              </View>
+
+              <View style={styles.headingBlock}>
+                <Text style={styles.heading}>Sign in</Text>
+                <Text style={styles.subheading}>
+                  Access VOS General Service Monitoring with your employee directory account.
+                </Text>
+              </View>
             </View>
-            <Text style={styles.topMeta}>VOS · FIELD OPS</Text>
           </View>
 
-          {/* Main Centered Column */}
-          <View style={styles.mainColumn}>
-            {/* Brand Lockup */}
-            <View style={styles.brandHeader}>
-              <VosLogo size={48} variant="lockup" />
-            </View>
-
-            {/* Editorial Headline */}
-            <View style={styles.headingBlock}>
-              <Text style={styles.heading}>Sign in</Text>
-              <Text style={styles.subheading}>
-                Enter your VOS employee credentials to access General Service Monitoring.
-              </Text>
-            </View>
-
-            {/* Structured Form Card */}
+          {/* Elevated Crisp White Form Surface */}
+          <View style={styles.bodySection}>
             <View style={styles.formCard}>
               {/* Email Field */}
               <View style={styles.fieldGroup}>
@@ -247,17 +250,16 @@ export default function LoginScreen() {
                 ) : (
                   <>
                     <Text style={styles.submitButtonText}>Sign in</Text>
-                    <Ionicons name="arrow-forward" size={17} color={colors.inkOnBrand} />
+                    <Ionicons name="arrow-forward" size={17} color={colors.accent} />
                   </>
                 )}
               </Pressable>
             </View>
-          </View>
 
-          {/* Footer Environment Metadata */}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Server {hostLabel}</Text>
-            <Text style={styles.footerSubtext}>VOS Employee Directory · vos_database.user</Text>
+            {/* Footer */}
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>VOS Employee Directory · {hostLabel}</Text>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -268,23 +270,33 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.ground,
+    backgroundColor: colors.brand,
   },
   flex: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
+    backgroundColor: colors.ground,
+  },
+  heroBand: {
+    backgroundColor: colors.brand,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
-    justifyContent: 'space-between',
+    paddingBottom: 56,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.brandBorder,
+  },
+  heroInner: {
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
   },
   topStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: spacing.lg,
+    paddingBottom: spacing.xl,
   },
   envIndicator: {
     flexDirection: 'row',
@@ -295,48 +307,52 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: colors.brandMuted,
+    backgroundColor: colors.accent,
   },
   envStripText: {
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.9,
-    color: colors.inkSecondary,
+    color: colors.inkOnBrandMuted,
     fontVariant: ['tabular-nums'],
   },
   topMeta: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 1,
-    color: colors.inkMuted,
-  },
-  mainColumn: {
-    width: '100%',
-    maxWidth: 440,
-    alignSelf: 'center',
-    paddingVertical: spacing.lg,
+    letterSpacing: 1.2,
+    color: colors.inkOnBrandMuted,
+    opacity: 0.8,
   },
   brandHeader: {
-    marginBottom: spacing.xxl,
+    marginBottom: spacing.xl,
   },
   headingBlock: {
-    marginBottom: spacing.xl,
+    gap: 6,
   },
   heading: {
     fontSize: 30,
     fontWeight: '700',
     letterSpacing: -0.8,
-    color: colors.ink,
-    marginBottom: 6,
+    color: colors.inkOnBrand,
   },
   subheading: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.inkSecondary,
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.inkOnBrandMuted,
+  },
+  bodySection: {
+    flex: 1,
+    paddingHorizontal: spacing.xl,
+    marginTop: -34,
+    paddingBottom: spacing.xl,
+    width: '100%',
+    maxWidth: 488,
+    alignSelf: 'center',
+    justifyContent: 'space-between',
   },
   formCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.xl,
@@ -346,9 +362,9 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   fieldLabel: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 1,
+    letterSpacing: 1.1,
     color: colors.inkSecondary,
   },
   inputWrapper: {
@@ -436,16 +452,11 @@ const styles = StyleSheet.create({
   footer: {
     alignItems: 'center',
     paddingTop: spacing.xl,
-    gap: 3,
   },
   footerText: {
     fontSize: 11,
     fontWeight: '600',
     color: colors.inkMuted,
     fontVariant: ['tabular-nums'],
-  },
-  footerSubtext: {
-    fontSize: 11,
-    color: colors.inkMuted,
   },
 });

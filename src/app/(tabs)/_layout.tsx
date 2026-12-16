@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
 import { Redirect, Tabs, router, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -90,6 +91,7 @@ export default function TabsLayout() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <StatusBar style="light" />
       <AppHeader title={getScreenTitle(pathname)} onOpenDrawer={() => setDrawerOpen(true)} />
 
       {isTimedIn && gpsWarning && (
@@ -178,7 +180,7 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.brand,
   },
   splashContainer: {
     flex: 1,
@@ -262,14 +264,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   centerButton: {
-    width: 46,
+    width: 48,
     height: 36,
     borderRadius: radius.md,
     backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.brandTint,
+    borderWidth: 1.5,
+    borderColor: colors.brandBorder,
   },
   centerButtonActive: {
     backgroundColor: colors.brandPressed,

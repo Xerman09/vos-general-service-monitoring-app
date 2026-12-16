@@ -27,11 +27,11 @@ export function AppHeader({ title, onOpenDrawer }: AppHeaderProps) {
           accessibilityLabel="Open navigation menu"
           accessibilityRole="button"
         >
-          <Ionicons name="menu-outline" size={23} color={colors.ink} />
+          <Ionicons name="menu-outline" size={23} color={colors.inkOnBrand} />
         </Pressable>
 
         <View style={styles.titleWrap}>
-          <VosLogo size={26} variant="mark" />
+          <VosLogo size={26} variant="mark" tone="dark" />
           <Text style={styles.title} numberOfLines={1}>
             {title}
           </Text>
@@ -45,7 +45,7 @@ export function AppHeader({ title, onOpenDrawer }: AppHeaderProps) {
           style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
           accessibilityLabel="Alerts"
         >
-          <Ionicons name="notifications-outline" size={20} color={colors.inkSecondary} />
+          <Ionicons name="notifications-outline" size={20} color={colors.inkOnBrandMuted} />
         </Pressable>
 
         <Pressable
@@ -62,14 +62,14 @@ export function AppHeader({ title, onOpenDrawer }: AppHeaderProps) {
 
 const styles = StyleSheet.create({
   header: {
-    height: 56,
+    height: 58,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.brand,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.brandBorder,
   },
   left: {
     flexDirection: 'row',
@@ -80,13 +80,13 @@ const styles = StyleSheet.create({
   titleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 10,
   },
   title: {
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.3,
-    color: colors.ink,
+    color: colors.inkOnBrand,
   },
   right: {
     flexDirection: 'row',
@@ -101,20 +101,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconBtnPressed: {
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.brandElevated,
   },
   avatarBtn: {
     width: 32,
     height: 32,
     borderRadius: radius.sm,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.brandElevated,
+    borderWidth: 1,
+    borderColor: colors.brandBorder,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 2,
   },
   avatarText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    color: colors.inkOnBrand,
+    letterSpacing: 0.5,
+    color: colors.accent,
   },
 });

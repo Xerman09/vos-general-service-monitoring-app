@@ -31,12 +31,12 @@ interface DrawerNavItem {
 const NAV_ITEMS: DrawerNavItem[] = [
   { label: 'Home', href: '/', icon: 'home-outline' },
   { label: 'Monitoring', href: '/monitor', icon: 'pulse-outline' },
-  { label: 'New Entry', href: '/create', icon: 'add-circle-outline' },
+  { label: 'Add Activity', href: '/create', icon: 'add-circle-outline' },
   { label: 'Alerts', href: '/alerts', icon: 'notifications-outline' },
   { label: 'Profile', href: '/profile', icon: 'person-outline' },
 ];
 
-const DRAWER_WIDTH = 292;
+const DRAWER_WIDTH = 296;
 
 export function SideDrawer({ visible, onClose }: SideDrawerProps) {
   const { session, signOut } = useAuth();
@@ -91,24 +91,22 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
       statusBarTranslucent
     >
       <View style={styles.root}>
-        {/* Dimmed Backdrop */}
         <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
           <Pressable style={styles.backdropPress} onPress={onClose} />
         </Animated.View>
 
-        {/* Drawer Panel */}
         <Animated.View style={[styles.panel, { transform: [{ translateX }] }]}>
           <SafeAreaView style={styles.panelSafe} edges={['top', 'bottom']}>
             {/* Brand Header */}
             <View style={styles.brandRow}>
-              <VosLogo size={32} variant="lockup" />
+              <VosLogo size={32} variant="lockup" tone="dark" />
               <Pressable
                 onPress={onClose}
                 hitSlop={10}
                 style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
                 accessibilityLabel="Close menu"
               >
-                <Ionicons name="close" size={20} color={colors.inkSecondary} />
+                <Ionicons name="close" size={20} color={colors.inkOnBrandMuted} />
               </Pressable>
             </View>
 
@@ -147,10 +145,11 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
                       pressed && !isActive && styles.navItemPressed,
                     ]}
                   >
+                    {isActive && <View style={styles.activeRail} />}
                     <Ionicons
                       name={item.icon}
                       size={19}
-                      color={isActive ? colors.brand : colors.inkSecondary}
+                      color={isActive ? colors.accent : colors.inkOnBrandMuted}
                     />
                     <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>
                       {item.label}
@@ -171,7 +170,7 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
                 onPress={handleSignOut}
                 style={({ pressed }) => [styles.signOutBtn, pressed && styles.signOutBtnPressed]}
               >
-                <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+                <Ionicons name="log-out-outline" size={18} color="#FCA5A5" />
                 <Text style={styles.signOutText}>Sign out</Text>
               </Pressable>
             </View>
@@ -193,7 +192,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(20, 23, 26, 0.42)',
+    backgroundColor: 'rgba(7, 21, 40, 0.56)',
   },
   backdropPress: {
     flex: 1,
@@ -201,9 +200,9 @@ const styles = StyleSheet.create({
   panel: {
     width: DRAWER_WIDTH,
     height: '100%',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.brand,
     borderRightWidth: 1,
-    borderRightColor: colors.border,
+    borderRightColor: colors.brandBorder,
   },
   panelSafe: {
     flex: 1,
@@ -216,7 +215,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.brandBorder,
   },
   closeBtn: {
     width: 32,
@@ -226,7 +225,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeBtnPressed: {
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.brandElevated,
   },
   userCard: {
     flexDirection: 'row',
@@ -235,22 +234,24 @@ const styles = StyleSheet.create({
     margin: spacing.lg,
     padding: spacing.md,
     borderRadius: radius.md,
-    backgroundColor: colors.ground,
+    backgroundColor: colors.brandElevated,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.brandBorder,
   },
   avatar: {
     width: 40,
     height: 40,
     borderRadius: radius.sm,
     backgroundColor: colors.brand,
+    borderWidth: 1,
+    borderColor: colors.brandBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
-    color: colors.inkOnBrand,
+    color: colors.accent,
   },
   userInfo: {
     flex: 1,
@@ -258,17 +259,18 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.ink,
+    color: colors.inkOnBrand,
   },
   userPosition: {
     fontSize: 12,
-    color: colors.inkSecondary,
+    color: colors.inkOnBrandMuted,
     marginTop: 1,
   },
   userMeta: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.inkMuted,
+    color: colors.inkOnBrandMuted,
+    opacity: 0.8,
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
@@ -280,8 +282,9 @@ const styles = StyleSheet.create({
   navHeading: {
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 1.1,
-    color: colors.inkMuted,
+    letterSpacing: 1.2,
+    color: colors.inkOnBrandMuted,
+    opacity: 0.7,
     paddingHorizontal: spacing.sm,
     marginBottom: 4,
   },
@@ -292,26 +295,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 11,
     borderRadius: radius.md,
+    position: 'relative',
   },
   navItemActive: {
-    backgroundColor: colors.brandTint,
+    backgroundColor: colors.brandElevated,
   },
   navItemPressed: {
-    backgroundColor: colors.ground,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  activeRail: {
+    position: 'absolute',
+    left: 0,
+    top: 8,
+    bottom: 8,
+    width: 3,
+    borderRadius: 2,
+    backgroundColor: colors.accent,
   },
   navLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: colors.inkSecondary,
+    color: colors.inkOnBrandMuted,
   },
   navLabelActive: {
-    color: colors.brand,
+    color: colors.inkOnBrand,
     fontWeight: '700',
   },
   footer: {
     padding: spacing.lg,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: colors.brandBorder,
     gap: spacing.md,
   },
   serverRow: {
@@ -323,12 +336,12 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: colors.brandMuted,
+    backgroundColor: colors.accent,
   },
   serverText: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.inkMuted,
+    color: colors.inkOnBrandMuted,
     fontVariant: ['tabular-nums'],
   },
   signOutBtn: {
@@ -339,8 +352,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    backgroundColor: colors.dangerTint,
+    borderColor: 'rgba(252, 165, 165, 0.25)',
+    backgroundColor: 'rgba(185, 28, 28, 0.16)',
   },
   signOutBtnPressed: {
     opacity: 0.85,
@@ -348,6 +361,6 @@ const styles = StyleSheet.create({
   signOutText: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.danger,
+    color: '#FCA5A5',
   },
 });

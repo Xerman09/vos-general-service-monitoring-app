@@ -7,13 +7,25 @@ import { colors } from '../theme/tokens';
 interface VosLogoProps {
   size?: number;
   variant?: 'mark' | 'lockup';
+  tone?: 'light' | 'dark'; // 'dark' = light text for dark navy backgrounds
 }
 
-export function VosLogo({ size = 44, variant = 'mark' }: VosLogoProps) {
+export function VosLogo({ size = 44, variant = 'mark', tone = 'light' }: VosLogoProps) {
+  const isOnDark = tone === 'dark';
+
   const mark = (
     <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel="VOS Logo">
-      {/* Deep Industrial Forest Rounded Tile */}
-      <Rect x="0" y="0" width="100" height="100" rx="22" fill={colors.brand} />
+      {/* Executive Navy Tile */}
+      <Rect
+        x="0"
+        y="0"
+        width="100"
+        height="100"
+        rx="22"
+        fill={isOnDark ? colors.brandElevated : colors.brand}
+        stroke={isOnDark ? colors.brandBorder : 'none'}
+        strokeWidth={isOnDark ? '2' : '0'}
+      />
 
       {/* Architectural Shield Outline */}
       <Polygon
@@ -24,14 +36,15 @@ export function VosLogo({ size = 44, variant = 'mark' }: VosLogoProps) {
         strokeLinejoin="miter"
       />
 
-      {/* Geometric V Monogram - Upper Left & Right Arms */}
+      {/* Geometric V Monogram */}
       <Path d="M29,34 L40,34 L46,48.5 L35.5,48.5 Z" fill={colors.inkOnBrand} />
       <Path d="M60,34 L71,34 L64.5,48.5 L54,48.5 Z" fill={colors.inkOnBrand} />
+      <Path
+        d="M37,53.5 L47.5,53.5 L50,60.5 L52.5,53.5 L63,53.5 L54.5,73 L45.5,73 Z"
+        fill={colors.inkOnBrand}
+      />
 
-      {/* Geometric V Monogram - Lower Apex */}
-      <Path d="M37,53.5 L47.5,53.5 L50,60.5 L52.5,53.5 L63,53.5 L54.5,73 L45.5,73 Z" fill={colors.inkOnBrand} />
-
-      {/* Horizontal Monitoring Pulse Line */}
+      {/* Horizontal Precision Monitoring Pulse */}
       <Path
         d="M20,51 L44.5,51 L50,38.5 L55.5,51 L80,51"
         fill="none"
@@ -41,7 +54,7 @@ export function VosLogo({ size = 44, variant = 'mark' }: VosLogoProps) {
         strokeLinejoin="round"
       />
 
-      {/* Signal Amber Precision Apex Dot */}
+      {/* Brushed Gold Apex Dot */}
       <Circle cx="50" cy="37.5" r="4.2" fill={colors.accent} />
     </Svg>
   );
@@ -55,11 +68,13 @@ export function VosLogo({ size = 44, variant = 'mark' }: VosLogoProps) {
       {mark}
       <View style={styles.wordmarkContainer}>
         <View style={styles.brandRow}>
-          <Text style={styles.brandTitle}>VOS</Text>
+          <Text style={[styles.brandTitle, isOnDark && styles.brandTitleDark]}>VOS</Text>
           <View style={styles.dot} />
-          <Text style={styles.brandTag}>GSM</Text>
+          <Text style={[styles.brandTag, isOnDark && styles.brandTagDark]}>GSM</Text>
         </View>
-        <Text style={styles.brandSubtitle}>GENERAL SERVICE MONITORING</Text>
+        <Text style={[styles.brandSubtitle, isOnDark && styles.brandSubtitleDark]}>
+          GENERAL SERVICE MONITORING
+        </Text>
       </View>
     </View>
   );
@@ -85,6 +100,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     color: colors.ink,
   },
+  brandTitleDark: {
+    color: colors.inkOnBrand,
+  },
   dot: {
     width: 4,
     height: 4,
@@ -94,8 +112,11 @@ const styles = StyleSheet.create({
   brandTag: {
     fontSize: 13,
     fontWeight: '700',
-    letterSpacing: 1,
+    letterSpacing: 1.1,
     color: colors.brand,
+  },
+  brandTagDark: {
+    color: colors.accent,
   },
   brandSubtitle: {
     marginTop: 2,
@@ -103,5 +124,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 1.2,
     color: colors.inkMuted,
+  },
+  brandSubtitleDark: {
+    color: colors.inkOnBrandMuted,
   },
 });

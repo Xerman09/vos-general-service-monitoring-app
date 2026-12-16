@@ -16,7 +16,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'com.vos.generalservicemonitoring',
     adaptiveIcon: {
-      backgroundColor: '#1B4332',
+      backgroundColor: '#0B1F3A',
       foregroundImage: './assets/android-icon-foreground.png',
     },
     predictiveBackGestureEnabled: false,
@@ -34,7 +34,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         image: './assets/splash-icon.png',
         imageWidth: 200,
-        backgroundColor: '#1B4332',
+        backgroundColor: '#0B1F3A',
       },
     ],
     [

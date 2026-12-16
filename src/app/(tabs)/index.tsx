@@ -91,8 +91,8 @@ export default function HomeTabScreen() {
         </Pressable>
       </View>
 
-      {/* Main Attendance Card */}
-      <View style={styles.card}>
+      {/* Main Attendance Instrument Card (Executive Navy Hero) */}
+      <View style={styles.heroCard}>
         <View style={styles.cardTopRow}>
           <View>
             <Text style={styles.dateLabel}>{todayDate}</Text>
@@ -108,14 +108,14 @@ export default function HomeTabScreen() {
             <View
               style={[
                 styles.statusDot,
-                isTimedIn && { backgroundColor: colors.success },
-                isCompletedToday && { backgroundColor: colors.inkMuted },
+                isTimedIn && { backgroundColor: colors.accent },
+                isCompletedToday && { backgroundColor: colors.inkOnBrandMuted },
               ]}
             />
             <Text
               style={[
                 styles.statusPillText,
-                isTimedIn && { color: colors.brand },
+                isTimedIn && { color: colors.inkOnBrand },
               ]}
             >
               {shiftLabel}
@@ -139,7 +139,7 @@ export default function HomeTabScreen() {
         {/* GPS Requirement / Warning Banner */}
         {gpsWarning && (
           <View style={styles.warningBox}>
-            <Ionicons name="location-outline" size={18} color={colors.danger} />
+            <Ionicons name="location-outline" size={18} color="#FCA5A5" />
             <View style={styles.warningBody}>
               <Text style={styles.warningTitle}>GPS Required</Text>
               <Text style={styles.warningText}>{gpsWarning}</Text>
@@ -152,7 +152,7 @@ export default function HomeTabScreen() {
 
         {actionError && (
           <View style={styles.warningBox}>
-            <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
+            <Ionicons name="alert-circle-outline" size={18} color="#FCA5A5" />
             <View style={styles.warningBody}>
               <Text style={styles.warningTitle}>Sync Error</Text>
               <Text style={styles.warningText}>{actionError}</Text>
@@ -175,16 +175,16 @@ export default function HomeTabScreen() {
               accessibilityLabel="Time In"
             >
               {isPunching ? (
-                <ActivityIndicator size="small" color={colors.inkOnBrand} />
+                <ActivityIndicator size="small" color={colors.brand} />
               ) : (
                 <>
-                  <Ionicons name="locate-outline" size={19} color={colors.inkOnBrand} />
+                  <Ionicons name="locate-outline" size={19} color={colors.brand} />
                   <Text style={styles.primaryBtnText}>Time In</Text>
                 </>
               )}
             </Pressable>
             <Text style={styles.gpsNotice}>
-              GPS must be turned ON to Time In and will remain active to track movements until Time Out.
+              GPS must be turned ON to Time In and remains active until Time Out.
             </Text>
           </View>
         )}
@@ -216,9 +216,9 @@ export default function HomeTabScreen() {
 
         {isCompletedToday && todayLog && (
           <View style={styles.completedBar}>
-            <Ionicons name="checkmark-circle-outline" size={18} color={colors.brand} />
+            <Ionicons name="checkmark-circle-outline" size={18} color={colors.accent} />
             <Text style={styles.completedText}>
-              Attendance logged ({todayLog.status} · {todayLog.approve_status})
+              Shift completed ({todayLog.status} · {todayLog.approve_status})
             </Text>
           </View>
         )}
@@ -365,11 +365,11 @@ const styles = StyleSheet.create({
   refreshBtnPressed: {
     backgroundColor: colors.surfaceSubtle,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+  heroCard: {
+    backgroundColor: colors.brand,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.brandBorder,
     padding: spacing.lg,
     gap: spacing.lg,
   },
@@ -382,15 +382,15 @@ const styles = StyleSheet.create({
   dateLabel: {
     fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.8,
-    color: colors.inkMuted,
+    letterSpacing: 1,
+    color: colors.inkOnBrandMuted,
     fontVariant: ['tabular-nums'],
   },
   liveClock: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '800',
-    letterSpacing: -0.8,
-    color: colors.ink,
+    letterSpacing: -0.9,
+    color: colors.inkOnBrand,
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
@@ -401,33 +401,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: radius.sm,
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.brandElevated,
+    borderWidth: 1,
+    borderColor: colors.brandBorder,
   },
   statusPillActive: {
-    backgroundColor: colors.brandTint,
+    borderColor: colors.accent,
   },
   statusPillDone: {
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.brandElevated,
   },
   statusDot: {
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: colors.inkMuted,
+    backgroundColor: colors.inkOnBrandMuted,
   },
   statusPillText: {
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 0.6,
-    color: colors.inkSecondary,
+    letterSpacing: 0.7,
+    color: colors.inkOnBrandMuted,
   },
   punchGrid: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.ground,
+    backgroundColor: colors.brandElevated,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.brandBorder,
     paddingVertical: 14,
   },
   punchCell: {
@@ -438,18 +440,18 @@ const styles = StyleSheet.create({
   punchDivider: {
     width: 1,
     height: 30,
-    backgroundColor: colors.border,
+    backgroundColor: colors.brandBorder,
   },
   punchLabel: {
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 1,
-    color: colors.inkMuted,
+    letterSpacing: 1.1,
+    color: colors.inkOnBrandMuted,
   },
   punchValue: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.ink,
+    color: colors.inkOnBrand,
     fontVariant: ['tabular-nums'],
   },
   warningBox: {
@@ -459,8 +461,8 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    backgroundColor: colors.dangerTint,
+    borderColor: 'rgba(252, 165, 165, 0.35)',
+    backgroundColor: 'rgba(185, 28, 28, 0.22)',
   },
   warningBody: {
     flex: 1,
@@ -468,25 +470,25 @@ const styles = StyleSheet.create({
   warningTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.danger,
+    color: '#FCA5A5',
   },
   warningText: {
     fontSize: 12,
     lineHeight: 17,
-    color: colors.inkSecondary,
+    color: colors.inkOnBrand,
     marginTop: 2,
   },
   retryChip: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.sm,
-    backgroundColor: colors.danger,
+    backgroundColor: colors.surface,
     alignSelf: 'center',
   },
   retryChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.surface,
+    color: colors.brand,
   },
   actionBlock: {
     gap: 10,
@@ -494,20 +496,20 @@ const styles = StyleSheet.create({
   primaryBtn: {
     height: 50,
     borderRadius: radius.md,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   primaryBtnPressed: {
-    backgroundColor: colors.brandPressed,
+    backgroundColor: colors.brandTint,
     transform: [{ scale: 0.99 }],
   },
   primaryBtnText: {
     fontSize: 15,
-    fontWeight: '700',
-    color: colors.inkOnBrand,
+    fontWeight: '800',
+    color: colors.brand,
   },
   timeOutBtn: {
     height: 50,
@@ -531,9 +533,9 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   gpsNotice: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.inkMuted,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.inkOnBrandMuted,
     textAlign: 'center',
   },
   completedBar: {
@@ -543,12 +545,14 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 11,
     borderRadius: radius.md,
-    backgroundColor: colors.brandTint,
+    backgroundColor: colors.brandElevated,
+    borderWidth: 1,
+    borderColor: colors.brandBorder,
   },
   completedText: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.brand,
+    color: colors.inkOnBrand,
   },
   gpsCard: {
     backgroundColor: colors.surface,

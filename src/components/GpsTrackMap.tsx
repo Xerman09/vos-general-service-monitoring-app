@@ -52,7 +52,7 @@ function buildMapHtml(initialPayload: string): string {
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      background: rgba(217, 119, 6, 0.28);
+      background: rgba(217, 154, 38, 0.3);
       animation: pulse 1.8s ease-out infinite;
     }
     .pulse-core {
@@ -62,7 +62,7 @@ function buildMapHtml(initialPayload: string): string {
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background: #1B4332;
+      background: #0B1F3A;
       border: 2.5px solid #FFFFFF;
       box-shadow: 0 1px 4px rgba(0,0,0,0.35);
     }
@@ -70,7 +70,7 @@ function buildMapHtml(initialPayload: string): string {
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background: #1B4332;
+      background: #0B1F3A;
       border: 2.5px solid #FFFFFF;
       box-shadow: 0 1px 4px rgba(0,0,0,0.3);
     }
@@ -130,7 +130,7 @@ function buildMapHtml(initialPayload: string): string {
         }).addTo(routeGroup);
 
         L.polyline(latLngs, {
-          color: '#1B4332',
+          color: '#0B1F3A',
           weight: 4.5,
           opacity: 1,
           lineJoin: 'round',
@@ -142,7 +142,7 @@ function buildMapHtml(initialPayload: string): string {
       for (var i = 1; i < pts.length - 1; i++) {
         L.circleMarker([pts[i].lat, pts[i].lng], {
           radius: 3.5,
-          color: '#1B4332',
+          color: '#0B1F3A',
           weight: 1.5,
           fillColor: '#FFFFFF',
           fillOpacity: 1
