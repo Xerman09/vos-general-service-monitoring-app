@@ -47,6 +47,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         isAndroidForegroundServiceEnabled: true,
       },
     ],
+    [
+      'expo-image-picker',
+      {
+        photosPermission: 'Allow VOS General Service Monitoring to attach photos to service activities.',
+        cameraPermission: 'Allow VOS General Service Monitoring to capture activity photos.',
+      },
+    ],
   ],
   extra: {
     authDisabled: process.env.NEXT_PUBLIC_AUTH_DISABLED === 'true',
