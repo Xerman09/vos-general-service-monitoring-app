@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { UpdateModal } from '../components/UpdateModal';
 import { ActivityProvider } from '../context/ActivityContext';
 import { AttendanceProvider } from '../context/AttendanceContext';
 import { AuthProvider } from '../context/AuthContext';
@@ -22,6 +23,7 @@ export default function RootLayout() {
                 animation: 'fade',
               }}
             />
+            <UpdateModal />
           </ActivityProvider>
         </AttendanceProvider>
       </AuthProvider>
