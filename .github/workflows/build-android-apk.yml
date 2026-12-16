@@ -59,6 +59,15 @@ jobs:
       - name: TypeScript check
         run: npx tsc --noEmit
 
+      - name: Verify required build secrets
+        env:
+          DIRECTUS_STATIC_TOKEN: ${{ secrets.DIRECTUS_STATIC_TOKEN }}
+        run: |
+          if [ -z "$DIRECTUS_STATIC_TOKEN" ]; then
+            echo "::error::DIRECTUS_STATIC_TOKEN secret is not set in GitHub Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
       - name: Expo Prebuild (Android)
         env:
           NEXT_PUBLIC_AUTH_DISABLED: ${{ secrets.NEXT_PUBLIC_AUTH_DISABLED || 'false' }}

@@ -69,7 +69,9 @@ async function loginViaDirectus(email: string, password: string): Promise<LoginR
     return {
       ok: false,
       code: 'NETWORK_ERROR',
-      message: 'VOS server configuration is missing in .env.',
+      message: !env.directusStaticToken
+        ? 'Missing DIRECTUS_STATIC_TOKEN in app build config. Add it to GitHub Actions Secrets and rebuild.'
+        : 'Missing VOS API base URL in app build config.',
     };
   }
 
