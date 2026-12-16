@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { createActivity, fetchUserActivities } from '../services/activityService';
 import type { CreateActivityInput, ServiceActivity } from '../types/activity';
 import { useAuth } from './AuthContext';
+import { useOffline } from './OfflineContext';
 
 interface ActivityContextValue {
   activities: ServiceActivity[];
@@ -17,6 +18,7 @@ const ActivityContext = createContext<ActivityContextValue | null>(null);
 
 export function ActivityProvider({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
+  const { isOnline, syncVersion, refreshPendingCount } = useOffline();
   const [activities, setActivities] = useState<ServiceActivity[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -36,15 +38,19 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshActivities();
-  }, [refreshActivities]);
+  }, [refreshActivities, syncVersion]);
 
-  const addActivity = useCallback(async (input: CreateActivityInput) => {
-    const res = await createActivity(input);
-    if (res.ok) {
-      setActivities((prev) => [res.item, ...prev]);
-    }
-    return res;
-  }, []);
+  const addActivity = useCallback(
+    async (input: CreateActivityInput) => {
+      const res = await createActivity(input, isOnline);
+      if (res.ok) {
+        setActivities((prev) => [res.item, ...prev]);
+        await refreshPendingCount();
+      }
+      return res;
+    },
+    [isOnline, refreshPendingCount]
+  );
 
   const value = useMemo(
     () => ({ activities, isLoading, refreshActivities, addActivity }),

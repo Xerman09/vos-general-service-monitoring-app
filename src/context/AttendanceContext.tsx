@@ -20,6 +20,11 @@ import {
   type WatchHandle,
 } from '../services/locationService';
 import {
+  enqueueSyncItem,
+  loadCachedAttendance,
+  saveCachedAttendance,
+} from '../services/offlineStore';
+import {
   extractLatLng,
   getLocalDateString,
   getLocalDateTimeString,
@@ -30,14 +35,15 @@ import {
   type MovementPoint,
 } from '../types/attendance';
 import { useAuth } from './AuthContext';
+import { useOffline } from './OfflineContext';
 
 // Optimization tuning constants
 const MIN_MOVEMENT_METERS = 10;
-const MAX_ACCEPTED_ACCURACY_METERS = 35; // Reject indoor Wi-Fi/cell drift spikes
-const MAX_REALISTIC_SPEED_MPS = 55; // ~200 km/h cap to discard GPS teleport glitches
+const MAX_ACCEPTED_ACCURACY_METERS = 35;
+const MAX_REALISTIC_SPEED_MPS = 55;
 const MIN_POINT_INTERVAL_MS = 5000;
 const BATCH_FLUSH_SIZE = 5;
-const BATCH_FLUSH_INTERVAL_MS = 30000; // Flush queued points every 30s
+const BATCH_FLUSH_INTERVAL_MS = 30000;
 
 interface QueuedPoint extends GpsBatchPoint {
   tempId: string;
@@ -104,6 +110,7 @@ function buildTrailFromGeotags(geotags: AttendanceGeotag[]): MovementPoint[] {
 
 export function AttendanceProvider({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
+  const { isOnline, syncVersion, refreshPendingCount, triggerSync } = useOffline();
 
   const [todayLog, setTodayLog] = useState<AttendanceLog | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -120,19 +127,56 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   const pendingQueueRef = useRef<QueuedPoint[]>([]);
   const isFlushingRef = useRef(false);
   const lastTrackedRef = useRef<{ lat: number; lng: number; time: number } | null>(null);
+  const isOnlineRef = useRef(isOnline);
+
+  useEffect(() => {
+    isOnlineRef.current = isOnline;
+  }, [isOnline]);
 
   const isTimedIn = Boolean(todayLog?.time_in && !todayLog?.time_out);
   const isCompletedToday = Boolean(todayLog?.time_in && todayLog?.time_out);
 
+  // Persist local snapshot whenever todayLog or movementTrail changes
+  useEffect(() => {
+    if (!session) return;
+    if (!todayLog && movementTrail.length === 0) return;
+    const today = getLocalDateString();
+    saveCachedAttendance(session.user.user_id, today, {
+      log: todayLog,
+      trail: movementTrail,
+      updatedAt: Date.now(),
+    });
+  }, [session, todayLog, movementTrail]);
+
   const flushPendingQueue = useCallback(async () => {
-    if (isFlushingRef.current || pendingQueueRef.current.length === 0) {
+    if (!session || isFlushingRef.current || pendingQueueRef.current.length === 0) {
       return;
     }
 
     isFlushingRef.current = true;
     const batch = [...pendingQueueRef.current];
+    const today = getLocalDateString();
 
     try {
+      // If offline OR the log_id is still a temporary negative offline ID, persist to durable queue
+      const hasTempLogId = batch.some((b) => b.logId < 0);
+      if (!isOnlineRef.current || hasTempLogId) {
+        await enqueueSyncItem({
+          id: `gps-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          type: 'GPS_BATCH',
+          createdAt: Date.now(),
+          payload: {
+            userId: session.user.user_id,
+            logDate: today,
+            points: batch,
+          },
+        });
+        pendingQueueRef.current = [];
+        setPendingSyncCount(0);
+        await refreshPendingCount();
+        return;
+      }
+
       const res = await recordGpsMovementBatch(
         batch.map(({ logId, latitude, longitude, capturedAt }) => ({
           logId,
@@ -161,11 +205,26 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
             };
           })
         );
+      } else {
+        // Persist failed batch to durable AsyncStorage queue so it survives app restarts
+        await enqueueSyncItem({
+          id: `gps-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          type: 'GPS_BATCH',
+          createdAt: Date.now(),
+          payload: {
+            userId: session.user.user_id,
+            logDate: today,
+            points: batch,
+          },
+        });
+        pendingQueueRef.current = [];
+        setPendingSyncCount(0);
+        await refreshPendingCount();
       }
     } finally {
       isFlushingRef.current = false;
     }
-  }, []);
+  }, [session, refreshPendingCount]);
 
   const stopTracking = useCallback(() => {
     if (watcherRef.current) {
@@ -186,25 +245,51 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       return;
     }
 
+    const today = getLocalDateString();
+
+    // 1. Offline-first: immediately hydrate from local cache
+    const cached = await loadCachedAttendance(session.user.user_id, today);
+    if (cached) {
+      setTodayLog(cached.log);
+      setMovementTrail(cached.trail);
+      const last = cached.trail[cached.trail.length - 1];
+      if (last) {
+        lastTrackedRef.current = {
+          lat: last.latitude,
+          lng: last.longitude,
+          time: Date.now(),
+        };
+      }
+    }
+
+    if (!isOnlineRef.current) {
+      return;
+    }
+
+    // 2. Refresh from server when online (preserving any unsynced local points)
     setIsLoading(true);
     setActionError(null);
     try {
-      const today = getLocalDateString();
       const res = await fetchTodayAttendance(session.user.user_id, today);
       if (res.ok) {
-        setTodayLog(res.log);
-        const trail = buildTrailFromGeotags(res.geotags);
-        setMovementTrail(trail);
-        const last = trail[trail.length - 1];
-        if (last) {
-          lastTrackedRef.current = {
-            lat: last.latitude,
-            lng: last.longitude,
-            time: Date.now(),
-          };
+        if (res.log) {
+          setTodayLog(res.log);
+          const remoteTrail = buildTrailFromGeotags(res.geotags);
+          const unsyncedLocal = (cached?.trail ?? []).filter((p) => !p.synced);
+          const mergedTrail = [...remoteTrail, ...unsyncedLocal];
+          setMovementTrail(mergedTrail);
+          const last = mergedTrail[mergedTrail.length - 1];
+          if (last) {
+            lastTrackedRef.current = {
+              lat: last.latitude,
+              lng: last.longitude,
+              time: Date.now(),
+            };
+          }
+        } else if (!cached?.log) {
+          setTodayLog(null);
+          setMovementTrail([]);
         }
-      } else {
-        setActionError(res.message);
       }
     } finally {
       setIsLoading(false);
@@ -224,14 +309,13 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       return;
     }
     refreshToday();
-  }, [session, refreshToday, stopTracking]);
+  }, [session, syncVersion, refreshToday, stopTracking]);
 
   const startTrackingForLog = useCallback(
     async (logId: number) => {
       stopTracking();
       setGpsWarning(null);
 
-      // Periodic 30-second batch flush (also retries any offline-queued points)
       flushTimerRef.current = setInterval(() => {
         flushPendingQueue();
       }, BATCH_FLUSH_INTERVAL_MS);
@@ -242,7 +326,6 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
           setGpsActive(true);
           setGpsWarning(null);
 
-          // 1. Reject noisy low-accuracy readings (indoor Wi-Fi / cell tower bounce)
           if (coords.accuracy !== null && coords.accuracy > MAX_ACCEPTED_ACCURACY_METERS) {
             return;
           }
@@ -258,7 +341,6 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
             ? haversineMeters(prev.lat, prev.lng, coords.latitude, coords.longitude)
             : MIN_MOVEMENT_METERS + 1;
 
-          // 2. Adaptive movement threshold (scales with GPS accuracy to prevent stationary drift)
           const adaptiveThreshold = Math.max(
             MIN_MOVEMENT_METERS,
             Math.min((coords.accuracy ?? MIN_MOVEMENT_METERS) * 0.75, 25)
@@ -267,7 +349,6 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
             return;
           }
 
-          // 3. Reject impossible GPS teleport spikes
           if (prev && elapsedMs > 0) {
             const impliedSpeedMps = dist / (elapsedMs / 1000);
             if (impliedSpeedMps > MAX_REALISTIC_SPEED_MPS) {
@@ -308,7 +389,6 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
           });
           setPendingSyncCount(pendingQueueRef.current.length);
 
-          // 4. Flush immediately once batch size threshold is reached
           if (pendingQueueRef.current.length >= BATCH_FLUSH_SIZE) {
             flushPendingQueue();
           }
@@ -355,42 +435,100 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       const now = new Date();
       const logDate = getLocalDateString(now);
       const timestamp = getLocalDateTimeString(now);
+      const departmentId = session.user.user_department ?? 1;
 
-      const res = await punchAttendance({
-        action: 'TIME_IN',
-        userId: session.user.user_id,
-        departmentId: session.user.user_department ?? 1,
-        logDate,
-        timestamp,
-        latitude: gpsCheck.coords.latitude,
-        longitude: gpsCheck.coords.longitude,
-      });
+      // Try online sync first if online
+      if (isOnlineRef.current) {
+        const res = await punchAttendance({
+          action: 'TIME_IN',
+          userId: session.user.user_id,
+          departmentId,
+          logDate,
+          timestamp,
+          latitude: gpsCheck.coords.latitude,
+          longitude: gpsCheck.coords.longitude,
+        });
 
-      if (!res.ok) {
-        setActionError(res.message);
-        return false;
+        if (res.ok) {
+          setTodayLog(res.log);
+          lastTrackedRef.current = {
+            lat: gpsCheck.coords.latitude,
+            lng: gpsCheck.coords.longitude,
+            time: Date.now(),
+          };
+          setMovementTrail((old) => [
+            ...old,
+            {
+              id: res.geotag?.geotag_id ? `geo-${res.geotag.geotag_id}` : `timein-${Date.now()}`,
+              geotagId: res.geotag?.geotag_id,
+              logId: res.log.log_id,
+              kind: 'TIME_IN',
+              latitude: gpsCheck.coords.latitude,
+              longitude: gpsCheck.coords.longitude,
+              accuracy: gpsCheck.coords.accuracy,
+              capturedAt: timestamp,
+              distanceFromPrevMeters: 0,
+              synced: Boolean(res.geotag),
+            },
+          ]);
+          return true;
+        }
       }
 
-      setTodayLog(res.log);
+      // Offline-first fallback: create local shift immediately & enqueue for auto-sync
+      const tempLogId = -Date.now();
+      const offlineLog: AttendanceLog = {
+        log_id: tempLogId,
+        user_id: session.user.user_id,
+        department_id: departmentId,
+        log_date: logDate,
+        time_in: timestamp,
+        lunch_start: null,
+        lunch_end: null,
+        break_start: null,
+        break_end: null,
+        time_out: null,
+        image_time_in: null,
+        image_time_out: null,
+        status: 'On Time',
+        approve_status: 'pending',
+      };
+
+      await enqueueSyncItem({
+        id: `punch-in-${Date.now()}`,
+        type: 'PUNCH',
+        createdAt: Date.now(),
+        payload: {
+          action: 'TIME_IN',
+          userId: session.user.user_id,
+          departmentId,
+          logDate,
+          timestamp,
+          latitude: gpsCheck.coords.latitude,
+          longitude: gpsCheck.coords.longitude,
+          tempLogId,
+        },
+      });
+      await refreshPendingCount();
+
+      setTodayLog(offlineLog);
       lastTrackedRef.current = {
         lat: gpsCheck.coords.latitude,
         lng: gpsCheck.coords.longitude,
         time: Date.now(),
       };
-
       setMovementTrail((old) => [
         ...old,
         {
-          id: res.geotag?.geotag_id ? `geo-${res.geotag.geotag_id}` : `timein-${Date.now()}`,
-          geotagId: res.geotag?.geotag_id,
-          logId: res.log.log_id,
+          id: `timein-local-${Date.now()}`,
+          logId: tempLogId,
           kind: 'TIME_IN',
           latitude: gpsCheck.coords.latitude,
           longitude: gpsCheck.coords.longitude,
           accuracy: gpsCheck.coords.accuracy,
           capturedAt: timestamp,
           distanceFromPrevMeters: 0,
-          synced: Boolean(res.geotag),
+          synced: false,
         },
       ]);
 
@@ -398,7 +536,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     } finally {
       setIsPunching(false);
     }
-  }, [session, isPunching]);
+  }, [session, isPunching, refreshPendingCount]);
 
   const timeOut = useCallback(async (): Promise<boolean> => {
     if (!session || !todayLog || isPunching) return false;
@@ -406,7 +544,6 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     setIsPunching(true);
 
     try {
-      // Flush any buffered GPS movement points before closing the shift
       await flushPendingQueue();
 
       const gpsCheck = await requireActiveGpsFix();
@@ -424,53 +561,102 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       const now = new Date();
       const logDate = getLocalDateString(now);
       const timestamp = getLocalDateTimeString(now);
-
-      const res = await punchAttendance({
-        action: 'TIME_OUT',
-        userId: session.user.user_id,
-        departmentId: session.user.user_department ?? 1,
-        logDate,
-        timestamp,
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        logId: todayLog.log_id,
-      });
-
-      if (!res.ok) {
-        setActionError(res.message);
-        return false;
-      }
-
-      stopTracking();
-      setTodayLog(res.log);
-      setGpsWarning(null);
-
+      const departmentId = session.user.user_department ?? 1;
       const prev = lastTrackedRef.current;
       const dist = prev
         ? haversineMeters(prev.lat, prev.lng, coords.latitude, coords.longitude)
         : 0;
 
+      // Try online sync directly if online and we already have a real server log_id
+      if (isOnlineRef.current && todayLog.log_id > 0) {
+        const res = await punchAttendance({
+          action: 'TIME_OUT',
+          userId: session.user.user_id,
+          departmentId,
+          logDate,
+          timestamp,
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          logId: todayLog.log_id,
+        });
+
+        if (res.ok) {
+          stopTracking();
+          setTodayLog(res.log);
+          setGpsWarning(null);
+          setMovementTrail((old) => [
+            ...old,
+            {
+              id: res.geotag?.geotag_id ? `geo-${res.geotag.geotag_id}` : `timeout-${Date.now()}`,
+              geotagId: res.geotag?.geotag_id,
+              logId: res.log.log_id,
+              kind: 'TIME_OUT',
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+              accuracy: coords.accuracy,
+              capturedAt: timestamp,
+              distanceFromPrevMeters: Math.round(dist),
+              synced: Boolean(res.geotag),
+            },
+          ]);
+          return true;
+        }
+      }
+
+      // Offline-first fallback: close shift locally & enqueue TIME_OUT for auto-sync
+      await enqueueSyncItem({
+        id: `punch-out-${Date.now()}`,
+        type: 'PUNCH',
+        createdAt: Date.now(),
+        payload: {
+          action: 'TIME_OUT',
+          userId: session.user.user_id,
+          departmentId,
+          logDate,
+          timestamp,
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          tempLogId: todayLog.log_id,
+        },
+      });
+      await refreshPendingCount();
+
+      stopTracking();
+      setTodayLog({ ...todayLog, time_out: timestamp });
+      setGpsWarning(null);
       setMovementTrail((old) => [
         ...old,
         {
-          id: res.geotag?.geotag_id ? `geo-${res.geotag.geotag_id}` : `timeout-${Date.now()}`,
-          geotagId: res.geotag?.geotag_id,
-          logId: res.log.log_id,
+          id: `timeout-local-${Date.now()}`,
+          logId: todayLog.log_id,
           kind: 'TIME_OUT',
           latitude: coords.latitude,
           longitude: coords.longitude,
           accuracy: coords.accuracy,
           capturedAt: timestamp,
           distanceFromPrevMeters: Math.round(dist),
-          synced: Boolean(res.geotag),
+          synced: false,
         },
       ]);
+
+      if (isOnlineRef.current) {
+        triggerSync();
+      }
 
       return true;
     } finally {
       setIsPunching(false);
     }
-  }, [session, todayLog, isPunching, currentCoords, stopTracking, flushPendingQueue]);
+  }, [
+    session,
+    todayLog,
+    isPunching,
+    currentCoords,
+    stopTracking,
+    flushPendingQueue,
+    refreshPendingCount,
+    triggerSync,
+  ]);
 
   const retryGps = useCallback(async () => {
     setGpsWarning(null);

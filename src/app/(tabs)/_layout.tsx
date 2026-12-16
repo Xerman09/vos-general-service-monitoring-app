@@ -11,10 +11,12 @@ import {
 import {
   AlertTriangle,
   Bell,
+  CloudUpload,
   Home,
   MapPin,
   Plus,
   User,
+  WifiOff,
   type LucideIcon,
 } from 'lucide-react-native';
 import { Redirect, Tabs, router, usePathname } from 'expo-router';
@@ -26,6 +28,7 @@ import { SideDrawer } from '../../components/SideDrawer';
 import { VosLogo } from '../../components/VosLogo';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
+import { useOffline } from '../../context/OfflineContext';
 import { colors, radius, spacing } from '../../theme/tokens';
 
 type TabRoute = '/' | '/monitor' | '/create' | '/alerts' | '/profile';
@@ -56,6 +59,7 @@ function getScreenTitle(pathname: string): string {
 
 export default function TabsLayout() {
   const { session, isHydrating } = useAuth();
+  const { isOnline, isSyncing, pendingCount, triggerSync } = useOffline();
   const { isTimedIn, gpsWarning, retryGps } = useAttendance();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
@@ -84,6 +88,30 @@ export default function TabsLayout() {
       >
         <StatusBar style="light" />
         <AppHeader title={getScreenTitle(pathname)} onOpenDrawer={() => setDrawerOpen(true)} />
+
+        {(!isOnline || pendingCount > 0) && (
+          <View style={[styles.syncBar, !isOnline && styles.syncBarOffline]}>
+            {!isOnline ? (
+              <WifiOff size={14} color={colors.accent} strokeWidth={2} />
+            ) : (
+              <CloudUpload size={14} color={colors.ink} strokeWidth={2} />
+            )}
+            <Text style={styles.syncBarText} numberOfLines={1}>
+              {!isOnline
+                ? pendingCount > 0
+                  ? `Offline · ${pendingCount} pending sync`
+                  : 'Offline · Saving locally'
+                : isSyncing
+                  ? `Syncing ${pendingCount} item${pendingCount === 1 ? '' : 's'}...`
+                  : `${pendingCount} pending item${pendingCount === 1 ? '' : 's'} ready to sync`}
+            </Text>
+            {isOnline && pendingCount > 0 && !isSyncing && (
+              <Pressable onPress={triggerSync} style={styles.syncNowBtn}>
+                <Text style={styles.syncNowText}>Sync</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
 
         {isTimedIn && gpsWarning && (
           <View style={styles.gpsAlertBar}>
@@ -206,6 +234,38 @@ const styles = StyleSheet.create({
   contentWrap: {
     flex: 1,
     backgroundColor: colors.ground,
+  },
+  syncBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    backgroundColor: colors.brandTint,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  syncBarOffline: {
+    backgroundColor: colors.accentTint,
+    borderBottomColor: colors.accentBorder,
+  },
+  syncBarText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  syncNowBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: radius.sm,
+    backgroundColor: colors.brandMuted,
+  },
+  syncNowText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.inkOnBrand,
   },
   gpsAlertBar: {
     flexDirection: 'row',
