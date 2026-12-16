@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -23,8 +23,8 @@ import { colors, radius, spacing } from '../../theme/tokens';
 import type { ActivityAttachmentDraft } from '../../types/activity';
 import { getLocalDateTimeString } from '../../types/attendance';
 
-function formatEditableTimestamp(date = new Date()): string {
-  return getLocalDateTimeString(date).replace('T', ' ');
+function getCurrentTimestamp(): string {
+  return getLocalDateTimeString(new Date()).replace('T', ' ');
 }
 
 export default function AddActivityScreen() {
@@ -36,43 +36,9 @@ export default function AddActivityScreen() {
   const [requestedBy, setRequestedBy] = useState('');
   const [description, setDescription] = useState('');
   const [attachment, setAttachment] = useState<ActivityAttachmentDraft | null>(null);
-  const [latitude, setLatitude] = useState<number | null>(currentCoords?.latitude ?? null);
-  const [longitude, setLongitude] = useState<number | null>(currentCoords?.longitude ?? null);
-  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(currentCoords?.accuracy ?? null);
-  const [locating, setLocating] = useState(false);
-  const [gpsError, setGpsError] = useState<string | null>(null);
-  const [specificTime, setSpecificTime] = useState(() => formatEditableTimestamp());
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [successNote, setSuccessNote] = useState<string | null>(null);
-
-  const captureLocation = useCallback(async () => {
-    setLocating(true);
-    setGpsError(null);
-    try {
-      const check = await requireActiveGpsFix();
-      if (!check.ok) {
-        setGpsError(check.message);
-        return;
-      }
-      setLatitude(check.coords.latitude);
-      setLongitude(check.coords.longitude);
-      setGpsAccuracy(check.coords.accuracy);
-    } finally {
-      setLocating(false);
-    }
-  }, []);
-
-  // Auto-populate live GPS coordinates on mount if available
-  useEffect(() => {
-    if (currentCoords) {
-      setLatitude(currentCoords.latitude);
-      setLongitude(currentCoords.longitude);
-      setGpsAccuracy(currentCoords.accuracy);
-    } else {
-      captureLocation();
-    }
-  }, [currentCoords, captureLocation]);
 
   async function pickFromGallery() {
     setFormError(null);
@@ -135,17 +101,20 @@ export default function AddActivityScreen() {
       setFormError('Requested by is required.');
       return;
     }
-    if (latitude === null || longitude === null) {
-      setFormError('Geo location is required. Tap Refresh GPS to capture your coordinates.');
-      return;
-    }
-    if (!specificTime.trim()) {
-      setFormError('Specific time is required.');
-      return;
-    }
 
     setSubmitting(true);
     try {
+      // Silently capture current GPS coordinates and exact timestamp in the background
+      let lat = currentCoords?.latitude ?? null;
+      let lng = currentCoords?.longitude ?? null;
+      if (lat === null || lng === null) {
+        const gps = await requireActiveGpsFix();
+        if (gps.ok) {
+          lat = gps.coords.latitude;
+          lng = gps.coords.longitude;
+        }
+      }
+
       const res = await addActivity({
         user_id: session.user.user_id,
         log_id: todayLog?.log_id ?? null,
@@ -153,9 +122,9 @@ export default function AddActivityScreen() {
         requested_by: requestedBy.trim(),
         description: description.trim(),
         attachment,
-        latitude,
-        longitude,
-        activity_time: specificTime.trim(),
+        latitude: lat,
+        longitude: lng,
+        activity_time: getCurrentTimestamp(),
       });
 
       if (!res.ok) {
@@ -163,17 +132,11 @@ export default function AddActivityScreen() {
         return;
       }
 
-      // Reset form cleanly
       setName('');
       setRequestedBy('');
       setDescription('');
       setAttachment(null);
-      setSpecificTime(formatEditableTimestamp());
-      setSuccessNote(
-        res.storedLocally
-          ? 'Activity saved locally (create general_service_activity table to sync to Directus).'
-          : 'Activity saved to VOS server.'
-      );
+      setSuccessNote('Activity saved.');
     } finally {
       setSubmitting(false);
     }
@@ -192,7 +155,7 @@ export default function AddActivityScreen() {
         <View style={styles.headerBlock}>
           <Text style={styles.title}>Add Activity</Text>
           <Text style={styles.subtitle}>
-            Log a general service activity with requester, photo attachment, GPS location, and exact time.
+            Enter the activity details and optional photo attachment.
           </Text>
         </View>
 
@@ -255,68 +218,7 @@ export default function AddActivityScreen() {
             />
           </View>
 
-          {/* 4. Specific Time */}
-          <View style={styles.fieldGroup}>
-            <View style={styles.labelRow}>
-              <Text style={styles.label}>SPECIFIC TIME *</Text>
-              <Pressable
-                onPress={() => setSpecificTime(formatEditableTimestamp())}
-                hitSlop={8}
-              >
-                <Text style={styles.inlineAction}>Set Now</Text>
-              </Pressable>
-            </View>
-            <View style={styles.inputWithIcon}>
-              <Ionicons name="time-outline" size={17} color={colors.inkMuted} />
-              <TextInput
-                style={styles.flexInput}
-                value={specificTime}
-                onChangeText={setSpecificTime}
-                placeholder="YYYY-MM-DD HH:mm:ss"
-                placeholderTextColor={colors.inkMuted}
-                editable={!submitting}
-              />
-            </View>
-          </View>
-
-          {/* 5. Geo Location */}
-          <View style={styles.fieldGroup}>
-            <View style={styles.labelRow}>
-              <Text style={styles.label}>GEO LOCATION *</Text>
-              <Pressable onPress={captureLocation} disabled={locating} hitSlop={8}>
-                <Text style={styles.inlineAction}>
-                  {locating ? 'Locating...' : 'Refresh GPS'}
-                </Text>
-              </Pressable>
-            </View>
-            <View style={styles.geoBox}>
-              <Ionicons
-                name="location-outline"
-                size={18}
-                color={latitude !== null ? colors.brand : colors.inkMuted}
-              />
-              <View style={styles.geoTextWrap}>
-                {locating ? (
-                  <Text style={styles.geoPending}>Acquiring GPS coordinates...</Text>
-                ) : latitude !== null && longitude !== null ? (
-                  <>
-                    <Text style={styles.geoCoords}>
-                      {latitude.toFixed(6)}, {longitude.toFixed(6)}
-                    </Text>
-                    <Text style={styles.geoMeta}>
-                      {gpsAccuracy ? `Accuracy ±${Math.round(gpsAccuracy)}m` : 'GPS locked'}
-                    </Text>
-                  </>
-                ) : (
-                  <Text style={styles.geoErrorText}>
-                    {gpsError ?? 'No GPS fix yet. Tap Refresh GPS.'}
-                  </Text>
-                )}
-              </View>
-            </View>
-          </View>
-
-          {/* 6. Attachment */}
+          {/* 4. Attachment */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>ATTACHMENT</Text>
             {attachment ? (
@@ -454,21 +356,11 @@ const styles = StyleSheet.create({
   fieldGroup: {
     gap: 7,
   },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   label: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 1,
     color: colors.inkSecondary,
-  },
-  inlineAction: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.brand,
   },
   input: {
     minHeight: 46,
@@ -483,55 +375,6 @@ const styles = StyleSheet.create({
   },
   textArea: {
     minHeight: 96,
-  },
-  inputWithIcon: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 46,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.ground,
-    paddingHorizontal: 12,
-  },
-  flexInput: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  geoBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.ground,
-  },
-  geoTextWrap: {
-    flex: 1,
-  },
-  geoCoords: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  geoMeta: {
-    fontSize: 11,
-    color: colors.inkMuted,
-    marginTop: 2,
-  },
-  geoPending: {
-    fontSize: 13,
-    color: colors.inkSecondary,
-  },
-  geoErrorText: {
-    fontSize: 12,
-    color: colors.danger,
   },
   attachButtonsRow: {
     flexDirection: 'row',

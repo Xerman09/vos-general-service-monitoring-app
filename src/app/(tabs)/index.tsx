@@ -295,7 +295,6 @@ export default function HomeTabScreen() {
               >
                 <View style={styles.activityTop}>
                   <Text style={styles.activityName}>{act.name}</Text>
-                  <Text style={styles.activityTime}>{act.activity_time}</Text>
                 </View>
                 <Text style={styles.activityReq}>Requested by {act.requested_by}</Text>
                 {Boolean(act.description) && (
@@ -303,16 +302,11 @@ export default function HomeTabScreen() {
                     {act.description}
                   </Text>
                 )}
-                <View style={styles.activityMetaRow}>
-                  {act.latitude !== null && act.longitude !== null && (
-                    <Text style={styles.activityMeta}>
-                      {act.latitude.toFixed(5)}, {act.longitude.toFixed(5)}
-                    </Text>
-                  )}
-                  {act.attachment_name && (
-                    <Text style={styles.activityAttach}> · {act.attachment_name}</Text>
-                  )}
-                </View>
+                {act.attachment_name && (
+                  <View style={styles.activityMetaRow}>
+                    <Text style={styles.activityAttach}>{act.attachment_name}</Text>
+                  </View>
+                )}
               </View>
             ))}
           </View>
