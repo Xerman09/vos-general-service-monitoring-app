@@ -37,6 +37,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         backgroundColor: '#1B4332',
       },
     ],
+    [
+      'expo-location',
+      {
+        locationAlwaysAndWhenInUsePermission:
+          'VOS General Service Monitoring requires GPS to remain active while you are timed in to track field movements.',
+        locationWhenInUsePermission:
+          'VOS General Service Monitoring requires GPS access to verify your location on Time In and track movements during duty.',
+        isAndroidForegroundServiceEnabled: true,
+      },
+    ],
   ],
   extra: {
     authDisabled: process.env.NEXT_PUBLIC_AUTH_DISABLED === 'true',

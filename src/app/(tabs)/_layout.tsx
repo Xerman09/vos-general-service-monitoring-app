@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/AppHeader';
 import { SideDrawer } from '../../components/SideDrawer';
 import { VosLogo } from '../../components/VosLogo';
+import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
 import { colors, radius, spacing } from '../../theme/tokens';
 
@@ -70,6 +71,7 @@ function getScreenTitle(pathname: string): string {
 
 export default function TabsLayout() {
   const { session, isHydrating } = useAuth();
+  const { isTimedIn, gpsWarning, retryGps } = useAttendance();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
 
@@ -89,6 +91,18 @@ export default function TabsLayout() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <AppHeader title={getScreenTitle(pathname)} onOpenDrawer={() => setDrawerOpen(true)} />
+
+      {isTimedIn && gpsWarning && (
+        <View style={styles.gpsAlertBar}>
+          <Ionicons name="warning-outline" size={16} color={colors.danger} />
+          <Text style={styles.gpsAlertText} numberOfLines={2}>
+            {gpsWarning}
+          </Text>
+          <Pressable onPress={retryGps} style={styles.gpsRetryBtn}>
+            <Text style={styles.gpsRetryText}>Retry</Text>
+          </Pressable>
+        </View>
+      )}
 
       <View style={styles.contentWrap}>
         <Tabs
@@ -178,6 +192,33 @@ const styles = StyleSheet.create({
   contentWrap: {
     flex: 1,
     backgroundColor: colors.ground,
+  },
+  gpsAlertBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 9,
+    backgroundColor: colors.dangerTint,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.dangerBorder,
+  },
+  gpsAlertText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.danger,
+  },
+  gpsRetryBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    backgroundColor: colors.danger,
+  },
+  gpsRetryText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.surface,
   },
   bottomBar: {
     height: 62,
