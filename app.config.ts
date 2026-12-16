@@ -23,6 +23,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   web: {
     bundler: 'metro',
+    output: 'server',
     favicon: './assets/favicon.png',
   },
   plugins: [
@@ -42,7 +43,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://vtc:8093',
     springApiBaseUrl: process.env.SPRING_API_BASE_URL ?? 'http://vtc:8089',
     cookieSecure: process.env.COOKIE_SECURE === 'true',
-    directusBaseUrl: process.env.DIRECTUS_BASE_URL ?? 'http://vtc:8095',
+    directusBaseUrl:
+      process.env.NEXT_PUBLIC_API_BASE_URL ?? process.env.DIRECTUS_BASE_URL ?? 'http://vtc:8093',
     directusStaticToken: process.env.DIRECTUS_STATIC_TOKEN ?? '',
     directusInvoicePdfFolderId: process.env.DIRECTUS_INVOICE_PDF_FOLDER_ID ?? '',
   },

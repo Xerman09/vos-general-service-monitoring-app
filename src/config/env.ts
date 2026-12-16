@@ -17,7 +17,7 @@ export const env: AppEnv = {
   apiBaseUrl: extra.apiBaseUrl ?? 'http://vtc:8093',
   springApiBaseUrl: extra.springApiBaseUrl ?? 'http://vtc:8089',
   cookieSecure: extra.cookieSecure ?? false,
-  directusBaseUrl: extra.directusBaseUrl ?? 'http://vtc:8095',
+  directusBaseUrl: extra.directusBaseUrl ?? extra.apiBaseUrl ?? 'http://vtc:8093',
   directusStaticToken: extra.directusStaticToken ?? '',
   directusInvoicePdfFolderId: extra.directusInvoicePdfFolderId ?? '',
 };

@@ -1,69 +1,21 @@
+import { Platform } from 'react-native';
+
 import { env } from '../config/env';
 import { MOCK_VOS_USERS } from '../data/mockUsers';
 import {
   isTruthyFlag,
   type AuthSession,
   type AuthSource,
-  type LoginFailure,
   type LoginResult,
-  type SafeVosUser,
   type VosUser,
 } from '../types/user';
+import {
+  sanitizeUser,
+  validateUserAccountState,
+  verifyUserPassword,
+} from './passwordVerify';
 
-const REQUEST_TIMEOUT_MS = 4500;
-
-function sanitizeUser(user: VosUser): SafeVosUser {
-  const {
-    user_password: _p,
-    hash_password: _h,
-    reset_token_hash: _r,
-    iris_biometric_template: _i,
-    ...safe
-  } = user;
-  return safe;
-}
-
-function validateUserAccountState(user: VosUser): LoginFailure | null {
-  if (isTruthyFlag(user.is_deleted) || isTruthyFlag(user.isDeleted)) {
-    return {
-      ok: false,
-      code: 'ACCOUNT_INACTIVE',
-      message: 'This employee account has been deactivated. Contact HR or IT Support.',
-    };
-  }
-
-  if (user.separation_date) {
-    return {
-      ok: false,
-      code: 'ACCOUNT_INACTIVE',
-      message: `Employment record shows separation effective ${user.separation_date}. Access is disabled.`,
-    };
-  }
-
-  if (isTruthyFlag(user.is_blocked)) {
-    return {
-      ok: false,
-      code: 'ACCOUNT_BLOCKED',
-      message: 'This account is currently blocked due to security policy. Contact your administrator.',
-    };
-  }
-
-  if (user.lock_until) {
-    const lockTime = new Date(user.lock_until).getTime();
-    if (!Number.isNaN(lockTime) && lockTime > Date.now()) {
-      const minutesLeft = Math.max(1, Math.ceil((lockTime - Date.now()) / 60000));
-      return {
-        ok: false,
-        code: 'ACCOUNT_LOCKED',
-        message: `Account temporarily locked after repeated failed attempts. Try again in ${minutesLeft} min.`,
-        lockUntil: user.lock_until,
-        failedAttempts: user.failed_attempts,
-      };
-    }
-  }
-
-  return null;
-}
+const REQUEST_TIMEOUT_MS = 8000;
 
 async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
   const controller = new AbortController();
@@ -76,74 +28,37 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
 }
 
 /**
- * Attempt authentication against the configured Spring/Java API (`SPRING_API_BASE_URL` / `NEXT_PUBLIC_API_BASE_URL`).
+ * On Web, call the same-origin Expo Router API route (`/api/auth/login`)
+ * to avoid browser CORS blocks against `http://vtc:8093`.
  */
-async function trySpringApiLogin(email: string, password: string): Promise<LoginResult | null> {
-  const baseUrls = Array.from(new Set([env.apiBaseUrl, env.springApiBaseUrl].filter(Boolean)));
+async function tryWebProxyLogin(email: string, password: string): Promise<LoginResult | null> {
+  try {
+    const response = await fetchWithTimeout('/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ email, password }),
+    });
 
-  for (const baseUrl of baseUrls) {
-    try {
-      const response = await fetchWithTimeout(`${baseUrl.replace(/\/$/, '')}/api/auth/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          user_email: email,
-          email,
-          user_password: password,
-          password,
-        }),
-      });
-
-      if (response.status === 401 || response.status === 403) {
-        const body = await response.json().catch(() => null);
-        return {
-          ok: false,
-          code: 'INVALID_CREDENTIALS',
-          message: body?.message ?? 'Invalid email address or password.',
-        };
-      }
-
-      if (!response.ok) {
-        continue;
-      }
-
-      const payload = await response.json();
-      const rawUser: VosUser | undefined = payload?.user ?? payload?.data?.user ?? (payload?.user_id ? payload : undefined);
-      if (!rawUser) {
-        continue;
-      }
-
-      const stateError = validateUserAccountState(rawUser);
-      if (stateError) return stateError;
-
-      const session: AuthSession = {
-        user: sanitizeUser(rawUser),
-        token: payload?.token ?? payload?.accessToken ?? `vos-api-${rawUser.user_id}-${Date.now()}`,
-        source: 'spring-api',
-        signedInAt: new Date().toISOString(),
-      };
-
-      return {
-        ok: true,
-        session,
-        requiresPasswordReset: isTruthyFlag(rawUser.force_password_reset),
-      };
-    } catch {
-      // Server unreachable or endpoint mismatch — fall through to Directus / Demo.
+    const data = (await response.json().catch(() => null)) as LoginResult | null;
+    if (data && typeof data.ok === 'boolean') {
+      return data;
     }
+    return null;
+  } catch {
+    return null;
   }
-
-  return null;
 }
 
 /**
- * Attempt lookup against Directus (`DIRECTUS_BASE_URL/items/user`) using `DIRECTUS_STATIC_TOKEN`.
+ * Directus lookup (`NEXT_PUBLIC_API_BASE_URL` = `http://vtc:8093/items/user`)
+ * used directly on native iOS/Android where CORS does not apply.
  */
 async function tryDirectusLogin(email: string, password: string): Promise<LoginResult | null> {
-  if (!env.directusBaseUrl || !env.directusStaticToken) {
+  const baseUrl = (env.directusBaseUrl || env.apiBaseUrl || '').replace(/\/$/, '');
+  if (!baseUrl || !env.directusStaticToken) {
     return null;
   }
 
@@ -153,23 +68,20 @@ async function tryDirectusLogin(email: string, password: string): Promise<LoginR
       limit: '1',
     });
 
-    const response = await fetchWithTimeout(
-      `${env.directusBaseUrl.replace(/\/$/, '')}/items/user?${query.toString()}`,
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${env.directusStaticToken}`,
-          Accept: 'application/json',
-        },
-      }
-    );
+    const response = await fetchWithTimeout(`${baseUrl}/items/user?${query.toString()}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${env.directusStaticToken}`,
+        Accept: 'application/json',
+      },
+    });
 
     if (!response.ok) {
       return null;
     }
 
-    const payload = await response.json();
-    const records: VosUser[] = Array.isArray(payload?.data) ? payload.data : [];
+    const payload = (await response.json()) as { data?: VosUser[] };
+    const records = Array.isArray(payload?.data) ? payload.data : [];
     const user = records[0];
 
     if (!user) {
@@ -183,9 +95,7 @@ async function tryDirectusLogin(email: string, password: string): Promise<LoginR
     const stateError = validateUserAccountState(user);
     if (stateError) return stateError;
 
-    // Validate password against `user_password` (plaintext/legacy) when Directus is queried directly.
-    const storedPassword = user.user_password ?? '';
-    if (!storedPassword || storedPassword !== password) {
+    if (!verifyUserPassword(user, password)) {
       return {
         ok: false,
         code: 'INVALID_CREDENTIALS',
@@ -196,7 +106,7 @@ async function tryDirectusLogin(email: string, password: string): Promise<LoginR
 
     const session: AuthSession = {
       user: sanitizeUser(user),
-      token: env.directusStaticToken,
+      token: `vos-directus-${user.user_id}-${Date.now()}`,
       source: 'directus',
       signedInAt: new Date().toISOString(),
     };
@@ -214,7 +124,11 @@ async function tryDirectusLogin(email: string, password: string): Promise<LoginR
 /**
  * Authenticate against local dummy `vos_database.user` records.
  */
-function authenticateDemoUser(email: string, password: string, source: AuthSource = 'demo-offline'): LoginResult {
+function authenticateDemoUser(
+  email: string,
+  password: string,
+  source: AuthSource = 'demo-offline'
+): LoginResult {
   const normalizedEmail = email.trim().toLowerCase();
   const user = MOCK_VOS_USERS.find((u) => u.user_email.toLowerCase() === normalizedEmail);
 
@@ -229,7 +143,7 @@ function authenticateDemoUser(email: string, password: string, source: AuthSourc
   const stateError = validateUserAccountState(user);
   if (stateError) return stateError;
 
-  if (user.user_password !== password) {
+  if (!verifyUserPassword(user, password)) {
     return {
       ok: false,
       code: 'INVALID_CREDENTIALS',
@@ -282,32 +196,36 @@ export async function loginWithEmailAndPassword(
   }
 
   if (env.authDisabled) {
-    const defaultUser = MOCK_VOS_USERS[0];
     return {
       ok: true,
-      session: {
-        user: sanitizeUser(defaultUser),
-        token: 'vos-auth-disabled-dev-token',
-        source: 'auth-disabled',
-        signedInAt: new Date().toISOString(),
-      },
+      session: getAuthDisabledSession(),
     };
   }
 
   if (options?.forceDemo) {
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await new Promise((resolve) => setTimeout(resolve, 300));
     return authenticateDemoUser(email, password, 'demo-offline');
   }
 
-  // 1. Try Spring / Ace Solar Java API
-  const springResult = await trySpringApiLogin(email, password);
-  if (springResult) return springResult;
+  // On Web, use the same-origin Expo Router API proxy to avoid browser CORS blocks
+  if (Platform.OS === 'web') {
+    const proxyResult = await tryWebProxyLogin(email, password);
+    if (proxyResult) {
+      if (proxyResult.ok || proxyResult.code !== 'NETWORK_ERROR') {
+        return proxyResult;
+      }
+      const matchesDemo = MOCK_VOS_USERS.some(
+        (u) => u.user_email.toLowerCase() === email.toLowerCase()
+      );
+      if (matchesDemo) return authenticateDemoUser(email, password, 'demo-offline');
+      return proxyResult;
+    }
+  } else {
+    // On Native (Android / iOS), call Directus (`http://vtc:8093/items/user`) directly
+    const directusResult = await tryDirectusLogin(email, password);
+    if (directusResult) return directusResult;
+  }
 
-  // 2. Try Directus `items/user`
-  const directusResult = await tryDirectusLogin(email, password);
-  if (directusResult) return directusResult;
-
-  // 3. If VTC servers are unreachable (off-network dev), allow local dummy accounts seamlessly
   const matchesDemoEmail = MOCK_VOS_USERS.some(
     (u) => u.user_email.toLowerCase() === email.toLowerCase()
   );

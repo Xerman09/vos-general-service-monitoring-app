@@ -119,8 +119,14 @@ export interface LoginFailure {
 
 export type LoginResult = LoginSuccess | LoginFailure;
 
-export function isTruthyFlag(value: number | boolean | null | undefined): boolean {
-  return value === 1 || value === true;
+export type BitFlag = number | boolean | { type?: string; data?: number[] } | null | undefined;
+
+export function isTruthyFlag(value: BitFlag): boolean {
+  if (value === 1 || value === true) return true;
+  if (value && typeof value === 'object' && Array.isArray(value.data)) {
+    return value.data[0] === 1;
+  }
+  return false;
 }
 
 export function getUserFullName(user: Pick<VosUser, 'user_fname' | 'user_mname' | 'user_lname' | 'suffix_name'>): string {
