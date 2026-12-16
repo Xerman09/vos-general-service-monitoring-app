@@ -1,14 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { env } from '../config/env';
-import { getAuthDisabledSession, loginWithEmailAndPassword } from '../services/authService';
+import { loginWithEmailAndPassword } from '../services/authService';
 import { clearSessionString, getSessionString, saveSessionString } from '../services/storage';
 import type { AuthSession, LoginResult } from '../types/user';
 
 interface AuthContextValue {
   session: AuthSession | null;
   isHydrating: boolean;
-  signIn: (email: string, password: string, options?: { forceDemo?: boolean }) => Promise<LoginResult>;
+  signIn: (email: string, password: string) => Promise<LoginResult>;
   signOut: () => Promise<void>;
 }
 
@@ -23,10 +22,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function hydrate() {
       try {
-        if (env.authDisabled) {
-          if (mounted) setSession(getAuthDisabledSession());
-          return;
-        }
         const stored = await getSessionString();
         if (stored && mounted) {
           const parsed = JSON.parse(stored) as AuthSession;
@@ -47,17 +42,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signIn = useCallback(
-    async (email: string, password: string, options?: { forceDemo?: boolean }) => {
-      const result = await loginWithEmailAndPassword(email, password, options);
-      if (result.ok) {
-        setSession(result.session);
-        await saveSessionString(JSON.stringify(result.session));
-      }
-      return result;
-    },
-    []
-  );
+  const signIn = useCallback(async (email: string, password: string) => {
+    const result = await loginWithEmailAndPassword(email, password);
+    if (result.ok) {
+      setSession(result.session);
+      await saveSessionString(JSON.stringify(result.session));
+    }
+    return result;
+  }, []);
 
   const signOut = useCallback(async () => {
     setSession(null);

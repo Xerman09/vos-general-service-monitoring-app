@@ -20,38 +20,6 @@ import { useAuth } from '../context/AuthContext';
 import { colors, radius, spacing } from '../theme/tokens';
 import type { AuthErrorCode } from '../types/user';
 
-interface DemoProfile {
-  label: string;
-  role: string;
-  email: string;
-  password: string;
-  status?: 'active' | 'blocked';
-}
-
-const DEMO_PROFILES: DemoProfile[] = [
-  {
-    label: 'Marco Santos',
-    role: 'General Services Supervisor · Admin',
-    email: 'm.santos@vos.local',
-    password: 'password123',
-    status: 'active',
-  },
-  {
-    label: 'Rhea Villanueva',
-    role: 'Field Maintenance Inspector · User',
-    email: 'r.villanueva@vos.local',
-    password: 'password123',
-    status: 'active',
-  },
-  {
-    label: 'Carlos Mendoza Jr.',
-    role: 'Utility Technician · Blocked State',
-    email: 'blocked@vos.local',
-    password: 'password123',
-    status: 'blocked',
-  },
-];
-
 function getErrorMeta(code: AuthErrorCode): {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
@@ -81,8 +49,6 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(null);
-  const [useDemoMode, setUseDemoMode] = useState(false);
-  const [showDemoPicker, setShowDemoPicker] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorState, setErrorState] = useState<{ code: AuthErrorCode; message: string } | null>(null);
 
@@ -97,7 +63,7 @@ export default function LoginScreen() {
     setErrorState(null);
     setSubmitting(true);
     try {
-      const result = await signIn(email, password, { forceDemo: useDemoMode });
+      const result = await signIn(email, password);
       if (!result.ok) {
         setErrorState({ code: result.code, message: result.message });
         return;
@@ -108,16 +74,7 @@ export default function LoginScreen() {
     }
   }
 
-  function applyDemoProfile(profile: DemoProfile) {
-    setEmail(profile.email);
-    setPassword(profile.password);
-    setUseDemoMode(true);
-    setErrorState(null);
-    setShowDemoPicker(false);
-  }
-
   const hostLabel = env.apiBaseUrl.replace(/^https?:\/\//, '');
-  const directusHost = env.directusBaseUrl.replace(/^https?:\/\//, '');
   const errorMeta = errorState ? getErrorMeta(errorState.code) : null;
 
   return (
@@ -134,30 +91,10 @@ export default function LoginScreen() {
           {/* Top Utility Strip */}
           <View style={styles.topStrip}>
             <View style={styles.envIndicator}>
-              <View
-                style={[
-                  styles.statusDot,
-                  { backgroundColor: useDemoMode ? colors.accent : colors.brandMuted },
-                ]}
-              />
-              <Text style={styles.envStripText}>
-                {useDemoMode ? 'OFFLINE DEMO' : hostLabel.toUpperCase()}
-              </Text>
+              <View style={styles.statusDot} />
+              <Text style={styles.envStripText}>{hostLabel.toUpperCase()}</Text>
             </View>
-
-            <Pressable
-              onPress={() => {
-                setUseDemoMode((prev) => !prev);
-                setErrorState(null);
-              }}
-              style={({ pressed }) => [styles.modeToggle, pressed && styles.modeTogglePressed]}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: useDemoMode }}
-            >
-              <Text style={styles.modeToggleText}>
-                {useDemoMode ? 'Use VTC Server' : 'Demo Mode'}
-              </Text>
-            </Pressable>
+            <Text style={styles.topMeta}>VOS · FIELD OPS</Text>
           </View>
 
           {/* Main Centered Column */}
@@ -199,7 +136,7 @@ export default function LoginScreen() {
                       setEmail(text);
                       if (errorState) setErrorState(null);
                     }}
-                    placeholder="name@vos.local"
+                    placeholder="name@company.com"
                     placeholderTextColor={colors.inkMuted}
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -315,73 +252,12 @@ export default function LoginScreen() {
                 )}
               </Pressable>
             </View>
-
-            {/* Discreet Demo Credentials Section */}
-            <View style={styles.demoSection}>
-              <Pressable
-                onPress={() => setShowDemoPicker((prev) => !prev)}
-                style={styles.demoTrigger}
-              >
-                <View style={styles.demoTriggerLeft}>
-                  <Ionicons name="flask-outline" size={15} color={colors.inkSecondary} />
-                  <Text style={styles.demoTriggerText}>Dummy VOS accounts for testing</Text>
-                </View>
-                <Ionicons
-                  name={showDemoPicker ? 'chevron-up' : 'chevron-down'}
-                  size={16}
-                  color={colors.inkMuted}
-                />
-              </Pressable>
-
-              {showDemoPicker && (
-                <View style={styles.demoList}>
-                  {DEMO_PROFILES.map((profile, idx) => (
-                    <Pressable
-                      key={profile.email}
-                      onPress={() => applyDemoProfile(profile)}
-                      style={({ pressed }) => [
-                        styles.demoRow,
-                        idx < DEMO_PROFILES.length - 1 && styles.demoRowBorder,
-                        pressed && styles.demoRowPressed,
-                      ]}
-                    >
-                      <View style={styles.demoRowInfo}>
-                        <Text style={styles.demoName}>{profile.label}</Text>
-                        <Text style={styles.demoRole}>{profile.role}</Text>
-                        <Text style={styles.demoEmail}>{profile.email}</Text>
-                      </View>
-                      <View
-                        style={[
-                          styles.demoBadge,
-                          profile.status === 'blocked' ? styles.demoBadgeBlocked : styles.demoBadgeActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.demoBadgeText,
-                            profile.status === 'blocked'
-                              ? styles.demoBadgeTextBlocked
-                              : styles.demoBadgeTextActive,
-                          ]}
-                        >
-                          {profile.status === 'blocked' ? 'BLOCKED' : 'FILL'}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-            </View>
           </View>
 
           {/* Footer Environment Metadata */}
           <View style={styles.footer}>
-            <Text style={styles.footerText}>
-              API {hostLabel}  ·  Directus {directusHost}
-            </Text>
-            <Text style={styles.footerSubtext}>
-              Protected by VOS Employee Directory (`vos_database.user`)
-            </Text>
+            <Text style={styles.footerText}>Server {hostLabel}</Text>
+            <Text style={styles.footerSubtext}>VOS Employee Directory · vos_database.user</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -419,6 +295,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
+    backgroundColor: colors.brandMuted,
   },
   envStripText: {
     fontSize: 11,
@@ -427,21 +304,11 @@ const styles = StyleSheet.create({
     color: colors.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
-  modeToggle: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  modeTogglePressed: {
-    backgroundColor: colors.surfaceSubtle,
-  },
-  modeToggleText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.inkSecondary,
+  topMeta: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: colors.inkMuted,
   },
   mainColumn: {
     width: '100%',
@@ -565,91 +432,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.2,
     color: colors.inkOnBrand,
-  },
-  demoSection: {
-    marginTop: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-  demoTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  demoTriggerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  demoTriggerText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.inkSecondary,
-  },
-  demoList: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  demoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  demoRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  demoRowPressed: {
-    backgroundColor: colors.ground,
-  },
-  demoRowInfo: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  demoName: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  demoRole: {
-    fontSize: 12,
-    color: colors.inkSecondary,
-    marginTop: 1,
-  },
-  demoEmail: {
-    fontSize: 11,
-    color: colors.inkMuted,
-    marginTop: 2,
-    fontVariant: ['tabular-nums'],
-  },
-  demoBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-  },
-  demoBadgeActive: {
-    backgroundColor: colors.brandTint,
-  },
-  demoBadgeBlocked: {
-    backgroundColor: colors.dangerTint,
-  },
-  demoBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.7,
-  },
-  demoBadgeTextActive: {
-    color: colors.brand,
-  },
-  demoBadgeTextBlocked: {
-    color: colors.danger,
   },
   footer: {
     alignItems: 'center',

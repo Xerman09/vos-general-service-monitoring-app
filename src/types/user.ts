@@ -85,7 +85,7 @@ export type SafeVosUser = Omit<
   'user_password' | 'hash_password' | 'reset_token_hash' | 'iris_biometric_template'
 >;
 
-export type AuthSource = 'spring-api' | 'directus' | 'demo-offline' | 'auth-disabled';
+export type AuthSource = 'spring-api' | 'directus';
 
 export interface AuthSession {
   user: SafeVosUser;

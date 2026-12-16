@@ -1,11 +1,9 @@
 import { Platform } from 'react-native';
 
 import { env } from '../config/env';
-import { MOCK_VOS_USERS } from '../data/mockUsers';
 import {
   isTruthyFlag,
   type AuthSession,
-  type AuthSource,
   type LoginResult,
   type VosUser,
 } from '../types/user';
@@ -29,9 +27,9 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
 
 /**
  * On Web, call the same-origin Expo Router API route (`/api/auth/login`)
- * to avoid browser CORS blocks against `http://vtc:8093`.
+ * which authenticates server-side against `NEXT_PUBLIC_API_BASE_URL` (`http://vtc:8093`).
  */
-async function tryWebProxyLogin(email: string, password: string): Promise<LoginResult | null> {
+async function loginViaWebProxy(email: string, password: string): Promise<LoginResult> {
   try {
     const response = await fetchWithTimeout('/api/auth/login', {
       method: 'POST',
@@ -46,20 +44,33 @@ async function tryWebProxyLogin(email: string, password: string): Promise<LoginR
     if (data && typeof data.ok === 'boolean') {
       return data;
     }
-    return null;
+
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      message: `Unexpected response from VOS server (HTTP ${response.status}).`,
+    };
   } catch {
-    return null;
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      message: `Could not reach VOS server (${env.apiBaseUrl}). Please check your network connection.`,
+    };
   }
 }
 
 /**
- * Directus lookup (`NEXT_PUBLIC_API_BASE_URL` = `http://vtc:8093/items/user`)
- * used directly on native iOS/Android where CORS does not apply.
+ * On Native (Android / iOS), query Directus (`NEXT_PUBLIC_API_BASE_URL/items/user`)
+ * directly using `DIRECTUS_STATIC_TOKEN`.
  */
-async function tryDirectusLogin(email: string, password: string): Promise<LoginResult | null> {
+async function loginViaDirectus(email: string, password: string): Promise<LoginResult> {
   const baseUrl = (env.directusBaseUrl || env.apiBaseUrl || '').replace(/\/$/, '');
   if (!baseUrl || !env.directusStaticToken) {
-    return null;
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      message: 'VOS server configuration is missing in .env.',
+    };
   }
 
   try {
@@ -77,7 +88,11 @@ async function tryDirectusLogin(email: string, password: string): Promise<LoginR
     });
 
     if (!response.ok) {
-      return null;
+      return {
+        ok: false,
+        code: 'NETWORK_ERROR',
+        message: `VOS server returned HTTP ${response.status}.`,
+      };
     }
 
     const payload = (await response.json()) as { data?: VosUser[] };
@@ -117,57 +132,17 @@ async function tryDirectusLogin(email: string, password: string): Promise<LoginR
       requiresPasswordReset: isTruthyFlag(user.force_password_reset),
     };
   } catch {
-    return null;
-  }
-}
-
-/**
- * Authenticate against local dummy `vos_database.user` records.
- */
-function authenticateDemoUser(
-  email: string,
-  password: string,
-  source: AuthSource = 'demo-offline'
-): LoginResult {
-  const normalizedEmail = email.trim().toLowerCase();
-  const user = MOCK_VOS_USERS.find((u) => u.user_email.toLowerCase() === normalizedEmail);
-
-  if (!user) {
     return {
       ok: false,
-      code: 'INVALID_CREDENTIALS',
-      message: 'Invalid email or password. Use a VOS account or select a demo profile below.',
+      code: 'NETWORK_ERROR',
+      message: `Could not reach VOS server (${baseUrl}). Please check your network connection.`,
     };
   }
-
-  const stateError = validateUserAccountState(user);
-  if (stateError) return stateError;
-
-  if (!verifyUserPassword(user, password)) {
-    return {
-      ok: false,
-      code: 'INVALID_CREDENTIALS',
-      message: 'Incorrect password. Please check your credentials and try again.',
-      failedAttempts: (user.failed_attempts ?? 0) + 1,
-    };
-  }
-
-  return {
-    ok: true,
-    session: {
-      user: sanitizeUser(user),
-      token: `vos-demo-${user.user_id}-${Date.now()}`,
-      source,
-      signedInAt: new Date().toISOString(),
-    },
-    requiresPasswordReset: isTruthyFlag(user.force_password_reset),
-  };
 }
 
 export async function loginWithEmailAndPassword(
   rawEmail: string,
-  password: string,
-  options?: { forceDemo?: boolean }
+  password: string
 ): Promise<LoginResult> {
   const email = rawEmail.trim();
 
@@ -183,7 +158,7 @@ export async function loginWithEmailAndPassword(
     return {
       ok: false,
       code: 'VALIDATION_ERROR',
-      message: 'Enter a valid email address (e.g. name@vos.local).',
+      message: 'Enter a valid email address.',
     };
   }
 
@@ -195,56 +170,9 @@ export async function loginWithEmailAndPassword(
     };
   }
 
-  if (env.authDisabled) {
-    return {
-      ok: true,
-      session: getAuthDisabledSession(),
-    };
-  }
-
-  if (options?.forceDemo) {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    return authenticateDemoUser(email, password, 'demo-offline');
-  }
-
-  // On Web, use the same-origin Expo Router API proxy to avoid browser CORS blocks
   if (Platform.OS === 'web') {
-    const proxyResult = await tryWebProxyLogin(email, password);
-    if (proxyResult) {
-      if (proxyResult.ok || proxyResult.code !== 'NETWORK_ERROR') {
-        return proxyResult;
-      }
-      const matchesDemo = MOCK_VOS_USERS.some(
-        (u) => u.user_email.toLowerCase() === email.toLowerCase()
-      );
-      if (matchesDemo) return authenticateDemoUser(email, password, 'demo-offline');
-      return proxyResult;
-    }
-  } else {
-    // On Native (Android / iOS), call Directus (`http://vtc:8093/items/user`) directly
-    const directusResult = await tryDirectusLogin(email, password);
-    if (directusResult) return directusResult;
+    return loginViaWebProxy(email, password);
   }
 
-  const matchesDemoEmail = MOCK_VOS_USERS.some(
-    (u) => u.user_email.toLowerCase() === email.toLowerCase()
-  );
-  if (matchesDemoEmail) {
-    return authenticateDemoUser(email, password, 'demo-offline');
-  }
-
-  return {
-    ok: false,
-    code: 'NETWORK_ERROR',
-    message: `Could not reach VOS server (${env.apiBaseUrl}). Connect to the VTC network or use a Demo account.`,
-  };
-}
-
-export function getAuthDisabledSession(): AuthSession {
-  return {
-    user: sanitizeUser(MOCK_VOS_USERS[0]),
-    token: 'vos-auth-disabled-dev-token',
-    source: 'auth-disabled',
-    signedInAt: new Date().toISOString(),
-  };
+  return loginViaDirectus(email, password);
 }

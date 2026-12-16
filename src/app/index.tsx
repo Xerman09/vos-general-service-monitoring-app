@@ -78,12 +78,8 @@ function formatSourceLabel(source: AuthSource): string {
   switch (source) {
     case 'spring-api':
       return 'VTC API';
-    case 'directus':
-      return 'DIRECTUS';
-    case 'auth-disabled':
-      return 'DEV BYPASS';
     default:
-      return 'DEMO OFFLINE';
+      return 'DIRECTUS';
   }
 }
 
