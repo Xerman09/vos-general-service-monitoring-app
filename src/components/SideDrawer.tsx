@@ -7,11 +7,19 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  Bell,
+  Home,
+  LogOut,
+  MapPin,
+  PlusCircle,
+  User,
+  X,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { router, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { env } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { colors, radius, spacing } from '../theme/tokens';
 import { getUserFullName, getUserInitials } from '../types/user';
@@ -25,15 +33,15 @@ interface SideDrawerProps {
 interface DrawerNavItem {
   label: string;
   href: '/' | '/monitor' | '/create' | '/alerts' | '/profile';
-  icon: keyof typeof Ionicons.glyphMap;
+  Icon: LucideIcon;
 }
 
 const NAV_ITEMS: DrawerNavItem[] = [
-  { label: 'Home', href: '/', icon: 'home-outline' },
-  { label: 'Monitoring', href: '/monitor', icon: 'pulse-outline' },
-  { label: 'Add Activity', href: '/create', icon: 'add-circle-outline' },
-  { label: 'Alerts', href: '/alerts', icon: 'notifications-outline' },
-  { label: 'Profile', href: '/profile', icon: 'person-outline' },
+  { label: 'Home', href: '/', Icon: Home },
+  { label: 'GPS Monitor', href: '/monitor', Icon: MapPin },
+  { label: 'Add Activity', href: '/create', Icon: PlusCircle },
+  { label: 'Alerts', href: '/alerts', Icon: Bell },
+  { label: 'Profile', href: '/profile', Icon: User },
 ];
 
 const DRAWER_WIDTH = 296;
@@ -69,7 +77,6 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
   const { user } = session;
   const fullName = getUserFullName(user);
   const initials = getUserInitials(user);
-  const hostLabel = env.apiBaseUrl.replace(/^https?:\/\//, '');
 
   function handleNavigate(href: DrawerNavItem['href']) {
     onClose();
@@ -106,11 +113,11 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
                 style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
                 accessibilityLabel="Close menu"
               >
-                <Ionicons name="close" size={20} color={colors.inkOnBrandMuted} />
+                <X size={19} color={colors.inkOnBrandMuted} strokeWidth={2} />
               </Pressable>
             </View>
 
-            {/* Signed-in Employee Summary */}
+            {/* Signed-in Employee Summary (no database IDs) */}
             <View style={styles.userCard}>
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>{initials}</Text>
@@ -122,23 +129,25 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
                 <Text style={styles.userPosition} numberOfLines={1}>
                   {user.user_position || user.role}
                 </Text>
-                <Text style={styles.userMeta}>ID #{user.user_id}</Text>
+                <Text style={styles.userEmail} numberOfLines={1}>
+                  {user.user_email}
+                </Text>
               </View>
             </View>
 
             {/* Navigation Links */}
             <View style={styles.navSection}>
               <Text style={styles.navHeading}>NAVIGATION</Text>
-              {NAV_ITEMS.map((item) => {
+              {NAV_ITEMS.map(({ label, href, Icon }) => {
                 const isActive =
-                  item.href === '/'
+                  href === '/'
                     ? pathname === '/' || pathname === '/index'
-                    : pathname === item.href;
+                    : pathname === href;
 
                 return (
                   <Pressable
-                    key={item.href}
-                    onPress={() => handleNavigate(item.href)}
+                    key={href}
+                    onPress={() => handleNavigate(href)}
                     style={({ pressed }) => [
                       styles.navItem,
                       isActive && styles.navItemActive,
@@ -146,13 +155,13 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
                     ]}
                   >
                     {isActive && <View style={styles.activeRail} />}
-                    <Ionicons
-                      name={item.icon}
-                      size={19}
+                    <Icon
+                      size={18}
                       color={isActive ? colors.accent : colors.inkOnBrandMuted}
+                      strokeWidth={2}
                     />
                     <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>
-                      {item.label}
+                      {label}
                     </Text>
                   </Pressable>
                 );
@@ -161,16 +170,11 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
 
             {/* Bottom Footer */}
             <View style={styles.footer}>
-              <View style={styles.serverRow}>
-                <View style={styles.serverDot} />
-                <Text style={styles.serverText}>{hostLabel}</Text>
-              </View>
-
               <Pressable
                 onPress={handleSignOut}
                 style={({ pressed }) => [styles.signOutBtn, pressed && styles.signOutBtnPressed]}
               >
-                <Ionicons name="log-out-outline" size={18} color="#FCA5A5" />
+                <LogOut size={17} color="#FCA5A5" strokeWidth={2} />
                 <Text style={styles.signOutText}>Sign out</Text>
               </Pressable>
             </View>
@@ -192,7 +196,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(7, 21, 40, 0.56)',
+    backgroundColor: 'rgba(4, 11, 22, 0.62)',
   },
   backdropPress: {
     flex: 1,
@@ -266,13 +270,11 @@ const styles = StyleSheet.create({
     color: colors.inkOnBrandMuted,
     marginTop: 1,
   },
-  userMeta: {
+  userEmail: {
     fontSize: 11,
-    fontWeight: '600',
     color: colors.inkOnBrandMuted,
-    opacity: 0.8,
+    opacity: 0.75,
     marginTop: 2,
-    fontVariant: ['tabular-nums'],
   },
   navSection: {
     flex: 1,
@@ -325,24 +327,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderTopWidth: 1,
     borderTopColor: colors.brandBorder,
-    gap: spacing.md,
-  },
-  serverRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  serverDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-  },
-  serverText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkOnBrandMuted,
-    fontVariant: ['tabular-nums'],
   },
   signOutBtn: {
     flexDirection: 'row',

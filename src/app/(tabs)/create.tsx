@@ -11,7 +11,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  AlertCircle,
+  ArrowRight,
+  Briefcase,
+  Camera,
+  CheckCircle2,
+  Image as ImageIcon,
+  Trash2,
+  User,
+} from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 
@@ -162,7 +171,7 @@ export default function AddActivityScreen() {
 
         {successNote && (
           <View style={styles.successBanner}>
-            <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+            <CheckCircle2 size={18} color={colors.success} strokeWidth={2} />
             <Text style={styles.successText}>{successNote}</Text>
             <Pressable onPress={() => router.replace('/')} style={styles.viewBtn}>
               <Text style={styles.viewBtnText}>View</Text>
@@ -180,10 +189,10 @@ export default function AddActivityScreen() {
                 focusedField === 'name' && styles.inputShellFocused,
               ]}
             >
-              <Ionicons
-                name="briefcase-outline"
-                size={17}
+              <Briefcase
+                size={16}
                 color={focusedField === 'name' ? colors.borderFocus : colors.inkMuted}
+                strokeWidth={2}
               />
               <TextInput
                 style={styles.inputInner}
@@ -210,10 +219,10 @@ export default function AddActivityScreen() {
                 focusedField === 'requestedBy' && styles.inputShellFocused,
               ]}
             >
-              <Ionicons
-                name="person-outline"
-                size={17}
+              <User
+                size={16}
                 color={focusedField === 'requestedBy' ? colors.borderFocus : colors.inkMuted}
+                strokeWidth={2}
               />
               <TextInput
                 style={styles.inputInner}
@@ -274,7 +283,7 @@ export default function AddActivityScreen() {
                   style={styles.removeBtn}
                   accessibilityLabel="Remove attachment"
                 >
-                  <Ionicons name="trash-outline" size={17} color={colors.danger} />
+                  <Trash2 size={16} color={colors.danger} strokeWidth={2} />
                 </Pressable>
               </View>
             ) : (
@@ -284,7 +293,7 @@ export default function AddActivityScreen() {
                     onPress={captureFromCamera}
                     style={({ pressed }) => [styles.attachBtn, pressed && styles.attachBtnPressed]}
                   >
-                    <Ionicons name="camera-outline" size={18} color={colors.ink} />
+                    <Camera size={17} color={colors.ink} strokeWidth={2} />
                     <Text style={styles.attachBtnText}>Camera</Text>
                   </Pressable>
                 )}
@@ -292,7 +301,7 @@ export default function AddActivityScreen() {
                   onPress={pickFromGallery}
                   style={({ pressed }) => [styles.attachBtn, pressed && styles.attachBtnPressed]}
                 >
-                  <Ionicons name="image-outline" size={18} color={colors.ink} />
+                  <ImageIcon size={17} color={colors.ink} strokeWidth={2} />
                   <Text style={styles.attachBtnText}>Choose Photo</Text>
                 </Pressable>
               </View>
@@ -301,7 +310,7 @@ export default function AddActivityScreen() {
 
           {formError && (
             <View style={styles.errorBox}>
-              <Ionicons name="alert-circle-outline" size={17} color={colors.danger} />
+              <AlertCircle size={16} color={colors.danger} strokeWidth={2} />
               <Text style={styles.errorText}>{formError}</Text>
             </View>
           )}
@@ -321,7 +330,7 @@ export default function AddActivityScreen() {
             ) : (
               <>
                 <Text style={styles.submitBtnText}>Save Activity</Text>
-                <Ionicons name="arrow-forward" size={17} color={colors.inkOnBrand} />
+                <ArrowRight size={17} color={colors.inkOnBrand} strokeWidth={2.2} />
               </>
             )}
           </Pressable>

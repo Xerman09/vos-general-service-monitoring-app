@@ -1,20 +1,20 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import type { LucideIcon } from 'lucide-react-native';
 
 import { colors, radius, spacing } from '../theme/tokens';
 
 interface EmptyStateProps {
-  icon: keyof typeof Ionicons.glyphMap;
+  Icon: LucideIcon;
   title: string;
   description: string;
 }
 
-export function EmptyState({ icon, title, description }: EmptyStateProps) {
+export function EmptyState({ Icon, title, description }: EmptyStateProps) {
   return (
     <View style={styles.card}>
       <View style={styles.iconWrap}>
-        <Ionicons name={icon} size={24} color={colors.accent} />
+        <Icon size={22} color={colors.accent} strokeWidth={1.9} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>

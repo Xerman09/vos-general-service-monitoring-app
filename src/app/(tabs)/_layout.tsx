@@ -8,7 +8,15 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  AlertTriangle,
+  Bell,
+  Home,
+  MapPin,
+  Plus,
+  User,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { Redirect, Tabs, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,48 +34,16 @@ interface BottomTabConfig {
   name: string;
   href: TabRoute;
   label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  activeIcon: keyof typeof Ionicons.glyphMap;
+  Icon: LucideIcon;
   isCenterAction?: boolean;
 }
 
 const BOTTOM_TABS: BottomTabConfig[] = [
-  {
-    name: 'index',
-    href: '/',
-    label: 'Home',
-    icon: 'home-outline',
-    activeIcon: 'home',
-  },
-  {
-    name: 'monitor',
-    href: '/monitor',
-    label: 'Monitor',
-    icon: 'pulse-outline',
-    activeIcon: 'pulse',
-  },
-  {
-    name: 'create',
-    href: '/create',
-    label: 'Add',
-    icon: 'add',
-    activeIcon: 'add',
-    isCenterAction: true,
-  },
-  {
-    name: 'alerts',
-    href: '/alerts',
-    label: 'Alerts',
-    icon: 'notifications-outline',
-    activeIcon: 'notifications',
-  },
-  {
-    name: 'profile',
-    href: '/profile',
-    label: 'Me',
-    icon: 'person-outline',
-    activeIcon: 'person',
-  },
+  { name: 'index', href: '/', label: 'Home', Icon: Home },
+  { name: 'monitor', href: '/monitor', label: 'Monitor', Icon: MapPin },
+  { name: 'create', href: '/create', label: 'Add', Icon: Plus, isCenterAction: true },
+  { name: 'alerts', href: '/alerts', label: 'Alerts', Icon: Bell },
+  { name: 'profile', href: '/profile', label: 'Me', Icon: User },
 ];
 
 function getScreenTitle(pathname: string): string {
@@ -111,7 +87,7 @@ export default function TabsLayout() {
 
         {isTimedIn && gpsWarning && (
           <View style={styles.gpsAlertBar}>
-            <Ionicons name="warning-outline" size={16} color={colors.danger} />
+            <AlertTriangle size={15} color={colors.danger} strokeWidth={2} />
             <Text style={styles.gpsAlertText} numberOfLines={2}>
               {gpsWarning}
             </Text>
@@ -139,17 +115,17 @@ export default function TabsLayout() {
 
         {/* 5-Button TikTok / Shopee-style Bottom Navigation Dock */}
         <View style={styles.bottomBar}>
-          {BOTTOM_TABS.map((tab) => {
+          {BOTTOM_TABS.map(({ name, href, label, Icon, isCenterAction }) => {
             const isActive =
-              tab.href === '/'
+              href === '/'
                 ? pathname === '/' || pathname === '/index'
-                : pathname === tab.href;
+                : pathname === href;
 
-            if (tab.isCenterAction) {
+            if (isCenterAction) {
               return (
                 <Pressable
-                  key={tab.name}
-                  onPress={() => router.replace(tab.href)}
+                  key={name}
+                  onPress={() => router.replace(href)}
                   style={({ pressed }) => [
                     styles.centerSlot,
                     pressed && { transform: [{ scale: 0.94 }] },
@@ -159,7 +135,7 @@ export default function TabsLayout() {
                   accessibilityState={{ selected: isActive }}
                 >
                   <View style={[styles.centerButton, isActive && styles.centerButtonActive]}>
-                    <Ionicons name="add" size={24} color={colors.inkOnBrand} />
+                    <Plus size={22} color={colors.inkOnBrand} strokeWidth={2.4} />
                   </View>
                 </Pressable>
               );
@@ -167,21 +143,21 @@ export default function TabsLayout() {
 
             return (
               <Pressable
-                key={tab.name}
-                onPress={() => router.replace(tab.href)}
+                key={name}
+                onPress={() => router.replace(href)}
                 style={styles.tabSlot}
                 accessibilityRole="tab"
-                accessibilityLabel={tab.label}
+                accessibilityLabel={label}
                 accessibilityState={{ selected: isActive }}
               >
                 {isActive && <View style={styles.activeIndicator} />}
-                <Ionicons
-                  name={isActive ? tab.activeIcon : tab.icon}
-                  size={21}
+                <Icon
+                  size={20}
                   color={isActive ? colors.ink : colors.inkMuted}
+                  strokeWidth={isActive ? 2.2 : 1.8}
                 />
                 <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>
-                  {tab.label}
+                  {label}
                 </Text>
               </Pressable>
             );

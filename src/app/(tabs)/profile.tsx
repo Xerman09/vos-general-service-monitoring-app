@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { LogOut } from 'lucide-react-native';
 import { router } from 'expo-router';
 
 import { useAuth } from '../../context/AuthContext';
@@ -18,7 +18,6 @@ export default function ProfileTabScreen() {
   const initials = getUserInitials(user);
   const isAdmin = isTruthyFlag(user.isAdmin);
   const isDeptHead = isTruthyFlag(user.is_department_head);
-  const hasIris = isTruthyFlag(user.has_iris_registration);
   const showSeparateAdminTag = isAdmin && user.role.toUpperCase() !== 'ADMIN';
 
   async function handleSignOut() {
@@ -34,7 +33,7 @@ export default function ProfileTabScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-      {/* Employee Identity Card */}
+      {/* Employee Identity Card (no database IDs) */}
       <View style={styles.profileCard}>
         <View style={styles.profileTop}>
           <View style={styles.avatar}>
@@ -43,10 +42,6 @@ export default function ProfileTabScreen() {
           <View style={styles.profileMeta}>
             <Text style={styles.profileName}>{fullName}</Text>
             <Text style={styles.profilePosition}>{user.user_position || '—'}</Text>
-            <Text style={styles.profileId}>
-              ID #{user.user_id}
-              {user.external_id ? `  ·  ${user.external_id}` : ''}
-            </Text>
           </View>
         </View>
 
@@ -64,18 +59,12 @@ export default function ProfileTabScreen() {
               <Text style={styles.tagAmberText}>DEPT HEAD</Text>
             </View>
           )}
-          {user.user_department !== null && (
-            <View style={styles.tagNeutral}>
-              <Text style={styles.tagNeutralText}>DEPT {user.user_department}</Text>
-            </View>
-          )}
         </View>
       </View>
 
-      {/* Real VOS Directory Record */}
+      {/* Employee Details (no internal database IDs) */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Directory Record</Text>
-        <Text style={styles.sectionSub}>vos_database.user</Text>
+        <Text style={styles.sectionTitle}>Employee Details</Text>
       </View>
 
       <View style={styles.recordCard}>
@@ -87,12 +76,7 @@ export default function ProfileTabScreen() {
             [user.user_brgy, user.user_city, user.user_province].filter(Boolean).join(', ') || '—'
           }
         />
-        <RecordRow label="Date of Hire" value={user.user_dateOfHire || '—'} />
-        <RecordRow
-          label="RF / Biometric"
-          value={[user.rf_id, user.biometric_id].filter(Boolean).join(' · ') || '—'}
-        />
-        <RecordRow label="Iris Auth" value={hasIris ? 'Registered' : 'Not registered'} isLast />
+        <RecordRow label="Date of Hire" value={user.user_dateOfHire || '—'} isLast />
       </View>
 
       {/* Sign Out Button */}
@@ -101,7 +85,7 @@ export default function ProfileTabScreen() {
         disabled={signingOut}
         style={({ pressed }) => [styles.signOutBtn, pressed && styles.signOutBtnPressed]}
       >
-        <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+        <LogOut size={17} color={colors.danger} strokeWidth={2} />
         <Text style={styles.signOutText}>{signingOut ? 'Signing out...' : 'Sign out'}</Text>
       </Pressable>
     </ScrollView>
@@ -136,10 +120,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   profileCard: {
-    backgroundColor: colors.brand,
+    backgroundColor: colors.surface,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.brandBorder,
+    borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -154,7 +138,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.brandElevated,
     borderWidth: 1,
-    borderColor: colors.brandBorder,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -171,20 +155,12 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     letterSpacing: -0.3,
-    color: colors.inkOnBrand,
+    color: colors.ink,
   },
   profilePosition: {
     fontSize: 13,
-    color: colors.inkOnBrandMuted,
+    color: colors.inkSecondary,
     marginTop: 2,
-  },
-  profileId: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkOnBrandMuted,
-    opacity: 0.8,
-    marginTop: 3,
-    fontVariant: ['tabular-nums'],
   },
   tagRow: {
     flexDirection: 'row',
@@ -192,15 +168,15 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingTop: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.brandBorder,
+    borderTopColor: colors.border,
   },
   tagPrimary: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radius.sm,
-    backgroundColor: colors.brandElevated,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: colors.brandBorder,
+    borderColor: colors.border,
   },
   tagPrimaryText: {
     fontSize: 10,
@@ -212,7 +188,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radius.sm,
-    backgroundColor: 'rgba(217, 154, 38, 0.18)',
+    backgroundColor: colors.accentTint,
   },
   tagAmberText: {
     fontSize: 10,
@@ -224,13 +200,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radius.sm,
-    backgroundColor: colors.brandElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   tagNeutralText: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.7,
-    color: colors.inkOnBrandMuted,
+    color: colors.inkSecondary,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -243,15 +219,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
     color: colors.ink,
   },
-  sectionSub: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkMuted,
-    fontVariant: ['tabular-nums'],
-  },
   recordCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.lg,
@@ -260,7 +230,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    paddingVertical: 12,
+    paddingVertical: 13,
     gap: 16,
   },
   recordRowBorder: {
@@ -286,7 +256,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    height: 46,
+    height: 48,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.dangerBorder,

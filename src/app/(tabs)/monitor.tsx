@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LocateFixed } from 'lucide-react-native';
 
 import { EmptyState } from '../../components/EmptyState';
 import { GpsTrackMap } from '../../components/GpsTrackMap';
@@ -23,7 +24,7 @@ export default function MonitorTabScreen() {
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
       {movementTrail.length === 0 ? (
         <EmptyState
-          icon="locate-outline"
+          Icon={LocateFixed}
           title="No GPS movement recorded today"
           description="Time In from the Home tab with GPS enabled to start tracking your live movement trail."
         />
@@ -80,7 +81,7 @@ export default function MonitorTabScreen() {
           {/* Movement Points List */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Movement Coordinates</Text>
-            <Text style={styles.sectionSub}>attendance_log_geotag</Text>
+            <Text style={styles.sectionSub}>Live GPS Trail</Text>
           </View>
 
           <View style={styles.listCard}>

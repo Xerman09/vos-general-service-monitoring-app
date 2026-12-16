@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Bell, Menu } from 'lucide-react-native';
 import { router } from 'expo-router';
 
 import { useAuth } from '../context/AuthContext';
@@ -27,11 +27,11 @@ export function AppHeader({ title, onOpenDrawer }: AppHeaderProps) {
           accessibilityLabel="Open navigation menu"
           accessibilityRole="button"
         >
-          <Ionicons name="menu-outline" size={23} color={colors.inkOnBrand} />
+          <Menu size={21} color={colors.inkOnBrand} strokeWidth={2} />
         </Pressable>
 
         <View style={styles.titleWrap}>
-          <VosLogo size={26} variant="mark" tone="dark" />
+          <VosLogo size={28} variant="mark" tone="dark" />
           <Text style={styles.title} numberOfLines={1}>
             {title}
           </Text>
@@ -45,7 +45,7 @@ export function AppHeader({ title, onOpenDrawer }: AppHeaderProps) {
           style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
           accessibilityLabel="Alerts"
         >
-          <Ionicons name="notifications-outline" size={20} color={colors.inkOnBrandMuted} />
+          <Bell size={19} color={colors.inkOnBrandMuted} strokeWidth={2} />
         </Pressable>
 
         <Pressable

@@ -7,7 +7,15 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  LocateFixed,
+  LogOut,
+  MapPin,
+  RefreshCw,
+} from 'lucide-react-native';
 import { router } from 'expo-router';
 
 import { useActivities } from '../../context/ActivityContext';
@@ -73,9 +81,7 @@ export default function HomeTabScreen() {
         <View style={styles.greetingText}>
           <Text style={styles.kicker}>EMPLOYEE</Text>
           <Text style={styles.name}>{fullName}</Text>
-          <Text style={styles.meta}>
-            {user.user_position || user.role} · ID #{user.user_id}
-          </Text>
+          <Text style={styles.meta}>{user.user_position || user.role}</Text>
         </View>
         <Pressable
           onPress={refreshToday}
@@ -84,9 +90,9 @@ export default function HomeTabScreen() {
           accessibilityLabel="Refresh attendance"
         >
           {isLoading ? (
-            <ActivityIndicator size="small" color={colors.brand} />
+            <ActivityIndicator size="small" color={colors.accent} />
           ) : (
-            <Ionicons name="refresh-outline" size={18} color={colors.inkSecondary} />
+            <RefreshCw size={17} color={colors.inkSecondary} strokeWidth={2} />
           )}
         </Pressable>
       </View>
@@ -139,7 +145,7 @@ export default function HomeTabScreen() {
         {/* GPS Requirement / Warning Banner */}
         {gpsWarning && (
           <View style={styles.warningBox}>
-            <Ionicons name="location-outline" size={18} color="#FCA5A5" />
+            <MapPin size={17} color="#FCA5A5" strokeWidth={2} />
             <View style={styles.warningBody}>
               <Text style={styles.warningTitle}>GPS Required</Text>
               <Text style={styles.warningText}>{gpsWarning}</Text>
@@ -152,7 +158,7 @@ export default function HomeTabScreen() {
 
         {actionError && (
           <View style={styles.warningBox}>
-            <Ionicons name="alert-circle-outline" size={18} color="#FCA5A5" />
+            <AlertCircle size={17} color="#FCA5A5" strokeWidth={2} />
             <View style={styles.warningBody}>
               <Text style={styles.warningTitle}>Sync Error</Text>
               <Text style={styles.warningText}>{actionError}</Text>
@@ -178,7 +184,7 @@ export default function HomeTabScreen() {
                 <ActivityIndicator size="small" color={colors.inkOnBrand} />
               ) : (
                 <>
-                  <Ionicons name="locate-outline" size={19} color={colors.inkOnBrand} />
+                  <LocateFixed size={18} color={colors.inkOnBrand} strokeWidth={2.2} />
                   <Text style={styles.primaryBtnText}>Time In</Text>
                 </>
               )}
@@ -203,10 +209,10 @@ export default function HomeTabScreen() {
               accessibilityLabel="Time Out"
             >
               {isPunching ? (
-                <ActivityIndicator size="small" color={colors.surface} />
+                <ActivityIndicator size="small" color={colors.inkOnBrand} />
               ) : (
                 <>
-                  <Ionicons name="log-out-outline" size={19} color={colors.surface} />
+                  <LogOut size={18} color={colors.inkOnBrand} strokeWidth={2.2} />
                   <Text style={styles.timeOutBtnText}>Time Out</Text>
                 </>
               )}
@@ -216,7 +222,7 @@ export default function HomeTabScreen() {
 
         {isCompletedToday && todayLog && (
           <View style={styles.completedBar}>
-            <Ionicons name="checkmark-circle-outline" size={18} color={colors.accent} />
+            <CheckCircle2 size={17} color={colors.accent} strokeWidth={2} />
             <Text style={styles.completedText}>
               Shift completed ({todayLog.status} · {todayLog.approve_status})
             </Text>
@@ -244,7 +250,7 @@ export default function HomeTabScreen() {
             </View>
             <View style={styles.gpsViewLink}>
               <Text style={styles.gpsViewText}>Trail</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.accent} />
+              <ChevronRight size={14} color={colors.accent} strokeWidth={2.2} />
             </View>
           </View>
 

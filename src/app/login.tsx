@@ -11,7 +11,20 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  AlertCircle,
+  ArrowRight,
+  Ban,
+  CloudOff,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Mail,
+  ShieldAlert,
+  UserX,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,23 +36,23 @@ import { colors, radius, spacing } from '../theme/tokens';
 import type { AuthErrorCode } from '../types/user';
 
 function getErrorMeta(code: AuthErrorCode): {
-  icon: keyof typeof Ionicons.glyphMap;
+  Icon: LucideIcon;
   title: string;
   tone: 'danger' | 'warning';
 } {
   switch (code) {
     case 'ACCOUNT_BLOCKED':
-      return { icon: 'ban-outline', title: 'Account Blocked', tone: 'danger' };
+      return { Icon: Ban, title: 'Account Blocked', tone: 'danger' };
     case 'ACCOUNT_LOCKED':
-      return { icon: 'lock-closed-outline', title: 'Temporarily Locked', tone: 'warning' };
+      return { Icon: Lock, title: 'Temporarily Locked', tone: 'warning' };
     case 'ACCOUNT_INACTIVE':
-      return { icon: 'person-remove-outline', title: 'Account Inactive', tone: 'danger' };
+      return { Icon: UserX, title: 'Account Inactive', tone: 'danger' };
     case 'NETWORK_ERROR':
-      return { icon: 'cloud-offline-outline', title: 'Server Unreachable', tone: 'warning' };
+      return { Icon: CloudOff, title: 'Server Unreachable', tone: 'warning' };
     case 'VALIDATION_ERROR':
-      return { icon: 'alert-circle-outline', title: 'Check Input', tone: 'warning' };
+      return { Icon: AlertCircle, title: 'Check Input', tone: 'warning' };
     default:
-      return { icon: 'shield-outline', title: 'Sign-in Failed', tone: 'danger' };
+      return { Icon: ShieldAlert, title: 'Sign-in Failed', tone: 'danger' };
   }
 }
 
@@ -129,10 +142,10 @@ export default function LoginScreen() {
                       focusedField === 'email' && styles.inputWrapperFocused,
                     ]}
                   >
-                    <Ionicons
-                      name="mail-outline"
-                      size={18}
+                    <Mail
+                      size={17}
                       color={focusedField === 'email' ? colors.borderFocus : colors.inkMuted}
+                      strokeWidth={2}
                       style={styles.inputIcon}
                     />
                     <TextInput
@@ -165,10 +178,10 @@ export default function LoginScreen() {
                       focusedField === 'password' && styles.inputWrapperFocused,
                     ]}
                   >
-                    <Ionicons
-                      name="key-outline"
-                      size={18}
+                    <KeyRound
+                      size={17}
                       color={focusedField === 'password' ? colors.borderFocus : colors.inkMuted}
+                      strokeWidth={2}
                       style={styles.inputIcon}
                     />
                     <TextInput
@@ -197,11 +210,11 @@ export default function LoginScreen() {
                       style={styles.eyeButton}
                       accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                     >
-                      <Ionicons
-                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                        size={19}
-                        color={colors.inkSecondary}
-                      />
+                      {showPassword ? (
+                        <EyeOff size={18} color={colors.inkSecondary} strokeWidth={2} />
+                      ) : (
+                        <Eye size={18} color={colors.inkSecondary} strokeWidth={2} />
+                      )}
                     </Pressable>
                   </View>
                 </View>
@@ -214,10 +227,10 @@ export default function LoginScreen() {
                     ]}
                     accessibilityRole="alert"
                   >
-                    <Ionicons
-                      name={errorMeta.icon}
-                      size={18}
+                    <errorMeta.Icon
+                      size={17}
                       color={errorMeta.tone === 'warning' ? colors.accent : colors.danger}
+                      strokeWidth={2}
                       style={styles.errorIcon}
                     />
                     <View style={styles.errorTextWrap}>
@@ -250,7 +263,7 @@ export default function LoginScreen() {
                   ) : (
                     <>
                       <Text style={styles.submitButtonText}>Sign in</Text>
-                      <Ionicons name="arrow-forward" size={17} color={colors.inkOnBrand} />
+                      <ArrowRight size={17} color={colors.inkOnBrand} strokeWidth={2.2} />
                     </>
                   )}
                 </Pressable>

@@ -1,61 +1,60 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
 
 import { colors } from '../theme/tokens';
 
 interface VosLogoProps {
   size?: number;
   variant?: 'mark' | 'lockup';
-  tone?: 'light' | 'dark'; // 'dark' = light text for dark navy backgrounds
+  tone?: 'light' | 'dark';
 }
 
-export function VosLogo({ size = 44, variant = 'mark', tone = 'light' }: VosLogoProps) {
+export function VosLogo({ size = 44, variant = 'mark', tone = 'dark' }: VosLogoProps) {
   const isOnDark = tone === 'dark';
 
   const mark = (
     <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel="VOS Logo">
-      {/* Executive Navy Tile */}
+      <Defs>
+        <LinearGradient id="vosTileBg" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0%" stopColor="#132D52" />
+          <Stop offset="100%" stopColor="#08172C" />
+        </LinearGradient>
+      </Defs>
+
+      {/* Precision Navy Squircle Tile */}
       <Rect
-        x="0"
-        y="0"
-        width="100"
-        height="100"
-        rx="22"
-        fill={isOnDark ? colors.brandElevated : colors.brand}
-        stroke={isOnDark ? colors.brandBorder : 'none'}
-        strokeWidth={isOnDark ? '2' : '0'}
+        x="2"
+        y="2"
+        width="96"
+        height="96"
+        rx="24"
+        fill="url(#vosTileBg)"
+        stroke="rgba(148, 179, 219, 0.28)"
+        strokeWidth="2.5"
       />
 
-      {/* Architectural Shield Outline */}
+      {/* Crisp Architectural Hex Shield */}
       <Polygon
-        points="50,14 81,28 81,59 71,74 50,86 29,74 19,59 19,28"
+        points="50,15 80,30 80,60 50,85 20,60 20,30"
         fill="none"
-        stroke={colors.inkOnBrand}
-        strokeWidth="2.8"
-        strokeLinejoin="miter"
+        stroke="rgba(248, 250, 252, 0.88)"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
       />
 
-      {/* Geometric V Monogram */}
-      <Path d="M29,34 L40,34 L46,48.5 L35.5,48.5 Z" fill={colors.inkOnBrand} />
-      <Path d="M60,34 L71,34 L64.5,48.5 L54,48.5 Z" fill={colors.inkOnBrand} />
+      {/* Clean Sculpted V Monogram */}
       <Path
-        d="M37,53.5 L47.5,53.5 L50,60.5 L52.5,53.5 L63,53.5 L54.5,73 L45.5,73 Z"
-        fill={colors.inkOnBrand}
-      />
-
-      {/* Horizontal Precision Monitoring Pulse */}
-      <Path
-        d="M20,51 L44.5,51 L50,38.5 L55.5,51 L80,51"
+        d="M32,36 L50,69 L68,36"
         fill="none"
-        stroke={colors.inkOnBrand}
-        strokeWidth="2.6"
+        stroke="#F8FAFC"
+        strokeWidth="7.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
 
-      {/* Brushed Gold Apex Dot */}
-      <Circle cx="50" cy="37.5" r="4.2" fill={colors.accent} />
+      {/* Precision Signal Apex Dot */}
+      <Circle cx="50" cy="34" r="5" fill={colors.accent} />
     </Svg>
   );
 
@@ -68,13 +67,11 @@ export function VosLogo({ size = 44, variant = 'mark', tone = 'light' }: VosLogo
       {mark}
       <View style={styles.wordmarkContainer}>
         <View style={styles.brandRow}>
-          <Text style={[styles.brandTitle, isOnDark && styles.brandTitleDark]}>VOS</Text>
+          <Text style={[styles.brandTitle, !isOnDark && styles.brandTitleLight]}>VOS</Text>
           <View style={styles.dot} />
-          <Text style={[styles.brandTag, isOnDark && styles.brandTagDark]}>GSM</Text>
+          <Text style={styles.brandTag}>GSM</Text>
         </View>
-        <Text style={[styles.brandSubtitle, isOnDark && styles.brandSubtitleDark]}>
-          GENERAL SERVICE MONITORING
-        </Text>
+        <Text style={styles.brandSubtitle}>GENERAL SERVICE MONITORING</Text>
       </View>
     </View>
   );
@@ -98,10 +95,10 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '800',
     letterSpacing: -0.5,
-    color: colors.ink,
-  },
-  brandTitleDark: {
     color: colors.inkOnBrand,
+  },
+  brandTitleLight: {
+    color: colors.brand,
   },
   dot: {
     width: 4,
@@ -110,12 +107,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   brandTag: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-    color: colors.brand,
-  },
-  brandTagDark: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.2,
     color: colors.accent,
   },
   brandSubtitle: {
@@ -123,9 +117,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
     letterSpacing: 1.2,
-    color: colors.inkMuted,
-  },
-  brandSubtitleDark: {
     color: colors.inkOnBrandMuted,
   },
 });
