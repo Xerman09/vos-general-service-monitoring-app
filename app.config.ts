@@ -29,6 +29,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     'expo-secure-store',
+    'expo-font',
     [
       'expo-splash-screen',
       {
@@ -52,6 +53,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         photosPermission: 'Allow VOS General Service Monitoring to attach photos to service activities.',
         cameraPermission: 'Allow VOS General Service Monitoring to capture activity photos.',
+      },
+    ],
+    [
+      'expo-build-properties',
+      {
+        android: {
+          usesCleartextTraffic: true,
+        },
       },
     ],
   ],

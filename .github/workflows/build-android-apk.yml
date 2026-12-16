@@ -1,0 +1,86 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+      - name: Expo Prebuild (Android)
+        env:
+          NEXT_PUBLIC_AUTH_DISABLED: ${{ secrets.NEXT_PUBLIC_AUTH_DISABLED || 'false' }}
+          NEXT_PUBLIC_API_BASE_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL || 'http://vtc:8093' }}
+          SPRING_API_BASE_URL: ${{ secrets.SPRING_API_BASE_URL || 'http://vtc:8089' }}
+          COOKIE_SECURE: ${{ secrets.COOKIE_SECURE || 'false' }}
+          DIRECTUS_BASE_URL: ${{ secrets.DIRECTUS_BASE_URL || 'http://vtc:8093' }}
+          DIRECTUS_STATIC_TOKEN: ${{ secrets.DIRECTUS_STATIC_TOKEN }}
+          DIRECTUS_INVOICE_PDF_FOLDER_ID: ${{ secrets.DIRECTUS_INVOICE_PDF_FOLDER_ID || 'ba39f489-2388-4b7a-85aa-e01def0f484a' }}
+        run: npx expo prebuild --platform android --clean --non-interactive
+
+      - name: Build Release APK
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m
+          NEXT_PUBLIC_AUTH_DISABLED: ${{ secrets.NEXT_PUBLIC_AUTH_DISABLED || 'false' }}
+          NEXT_PUBLIC_API_BASE_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL || 'http://vtc:8093' }}
+          SPRING_API_BASE_URL: ${{ secrets.SPRING_API_BASE_URL || 'http://vtc:8089' }}
+          COOKIE_SECURE: ${{ secrets.COOKIE_SECURE || 'false' }}
+          DIRECTUS_BASE_URL: ${{ secrets.DIRECTUS_BASE_URL || 'http://vtc:8093' }}
+          DIRECTUS_STATIC_TOKEN: ${{ secrets.DIRECTUS_STATIC_TOKEN }}
+          DIRECTUS_INVOICE_PDF_FOLDER_ID: ${{ secrets.DIRECTUS_INVOICE_PDF_FOLDER_ID || 'ba39f489-2388-4b7a-85aa-e01def0f484a' }}
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Prepare APK artifact
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: APK not found at $APK_PATH"
+            exit 1
+          fi
+          cp "$APK_PATH" vos-general-service-monitoring.apk
+          ls -lh vos-general-service-monitoring.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vos-general-service-monitoring-apk
+          path: vos-general-service-monitoring.apk
+          retention-days: 30
+          if-no-files-found: error
