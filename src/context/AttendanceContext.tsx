@@ -7,6 +7,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AppState } from 'react-native';
+
+import {
+  startBackgroundGpsService,
+  stopBackgroundGpsService,
+} from '../tasks/backgroundLocationTask';
 
 import {
   fetchTodayAttendance,
@@ -299,6 +305,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!session) {
       stopTracking();
+      stopBackgroundGpsService();
       pendingQueueRef.current = [];
       setPendingSyncCount(0);
       setTodayLog(null);
@@ -310,6 +317,30 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     }
     refreshToday();
   }, [session, syncVersion, refreshToday, stopTracking]);
+
+  // Reload trail from AsyncStorage when returning from locked screen / background
+  useEffect(() => {
+    if (!session || !isTimedIn) return;
+    const sub = AppState.addEventListener('change', async (nextState) => {
+      if (nextState === 'active') {
+        const today = getLocalDateString();
+        const cached = await loadCachedAttendance(session.user.user_id, today);
+        if (cached && cached.trail.length > 0) {
+          setMovementTrail(cached.trail);
+          const last = cached.trail[cached.trail.length - 1];
+          if (last) {
+            lastTrackedRef.current = {
+              lat: last.latitude,
+              lng: last.longitude,
+              time: Date.now(),
+            };
+          }
+        }
+        refreshPendingCount();
+      }
+    });
+    return () => sub.remove();
+  }, [session, isTimedIn, refreshPendingCount]);
 
   const startTrackingForLog = useCallback(
     async (logId: number) => {
@@ -408,15 +439,24 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   );
 
   useEffect(() => {
-    if (isTimedIn && todayLog?.log_id) {
+    if (isTimedIn && todayLog?.log_id && session) {
       startTrackingForLog(todayLog.log_id);
+      startBackgroundGpsService({
+        userId: session.user.user_id,
+        logId: todayLog.log_id,
+        logDate: todayLog.log_date || getLocalDateString(),
+        lastLat: lastTrackedRef.current?.lat ?? null,
+        lastLng: lastTrackedRef.current?.lng ?? null,
+        lastTime: lastTrackedRef.current?.time ?? null,
+      }).catch(() => {});
     } else {
       stopTracking();
+      stopBackgroundGpsService();
     }
     return () => {
       stopTracking();
     };
-  }, [isTimedIn, todayLog?.log_id, startTrackingForLog, stopTracking]);
+  }, [isTimedIn, todayLog?.log_id, todayLog?.log_date, session, startTrackingForLog, stopTracking]);
 
   const timeIn = useCallback(async (): Promise<boolean> => {
     if (!session || isPunching) return false;
@@ -582,6 +622,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
 
         if (res.ok) {
           stopTracking();
+          await stopBackgroundGpsService();
           setTodayLog(res.log);
           setGpsWarning(null);
           setMovementTrail((old) => [
@@ -622,6 +663,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       await refreshPendingCount();
 
       stopTracking();
+      await stopBackgroundGpsService();
       setTodayLog({ ...todayLog, time_out: timestamp });
       setGpsWarning(null);
       setMovementTrail((old) => [

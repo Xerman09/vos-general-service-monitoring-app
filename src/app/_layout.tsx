@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import '../tasks/backgroundLocationTask';
 import { UpdateModal } from '../components/UpdateModal';
 import { ActivityProvider } from '../context/ActivityContext';
 import { AttendanceProvider } from '../context/AttendanceContext';

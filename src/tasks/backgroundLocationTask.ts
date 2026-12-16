@@ -1,0 +1,243 @@
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
+
+import {
+  enqueueSyncItem,
+  loadCachedAttendance,
+  saveCachedAttendance,
+} from '../services/offlineStore';
+import { runOfflineSync } from '../services/syncEngine';
+import {
+  getLocalDateTimeString,
+  haversineMeters,
+  type MovementPoint,
+} from '../types/attendance';
+
+export const BACKGROUND_GPS_TASK = 'VOS_BACKGROUND_GPS_TRACKING';
+const ACTIVE_SHIFT_META_KEY = 'vos_active_shift_meta_v1';
+
+const MIN_MOVEMENT_METERS = 10;
+const MAX_ACCEPTED_ACCURACY_METERS = 35;
+const MAX_REALISTIC_SPEED_MPS = 55;
+const MIN_POINT_INTERVAL_MS = 5000;
+
+export interface ActiveShiftMeta {
+  userId: number;
+  logId: number;
+  logDate: string;
+  lastLat: number | null;
+  lastLng: number | null;
+  lastTime: number | null;
+}
+
+export async function saveActiveShiftMeta(meta: ActiveShiftMeta): Promise<void> {
+  try {
+    await AsyncStorage.setItem(ACTIVE_SHIFT_META_KEY, JSON.stringify(meta));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function loadActiveShiftMeta(): Promise<ActiveShiftMeta | null> {
+  try {
+    const raw = await AsyncStorage.getItem(ACTIVE_SHIFT_META_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as ActiveShiftMeta;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearActiveShiftMeta(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(ACTIVE_SHIFT_META_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Global background task registered at app startup.
+ * Runs even when the phone screen is locked or the app is in the background.
+ */
+if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(BACKGROUND_GPS_TASK)) {
+  TaskManager.defineTask(BACKGROUND_GPS_TASK, async ({ data, error }) => {
+    if (error || !data) return;
+
+    const { locations } = data as { locations?: Location.LocationObject[] };
+    if (!Array.isArray(locations) || locations.length === 0) return;
+
+    const meta = await loadActiveShiftMeta();
+    if (!meta) return;
+
+    const cached = await loadCachedAttendance(meta.userId, meta.logDate);
+    if (!cached?.log || cached.log.time_out) {
+      // Shift already ended — stop background service cleanly
+      await clearActiveShiftMeta();
+      await Location.stopLocationUpdatesAsync(BACKGROUND_GPS_TASK).catch(() => {});
+      return;
+    }
+
+    const activeLogId = cached.log.log_id;
+    let lastLat = meta.lastLat;
+    let lastLng = meta.lastLng;
+    let lastTime = meta.lastTime;
+
+    const newTrailPoints: MovementPoint[] = [];
+    const batchPoints: {
+      tempId: string;
+      logId: number;
+      latitude: number;
+      longitude: number;
+      capturedAt: string;
+    }[] = [];
+
+    for (const loc of locations) {
+      const { latitude, longitude, accuracy } = loc.coords;
+      const timestamp = loc.timestamp || Date.now();
+
+      // 1. Reject low-accuracy indoor drift spikes
+      if (accuracy !== null && accuracy > MAX_ACCEPTED_ACCURACY_METERS) {
+        continue;
+      }
+
+      const elapsedMs = lastTime ? timestamp - lastTime : MIN_POINT_INTERVAL_MS + 1;
+      if (elapsedMs < MIN_POINT_INTERVAL_MS) {
+        continue;
+      }
+
+      const dist =
+        lastLat !== null && lastLng !== null
+          ? haversineMeters(lastLat, lastLng, latitude, longitude)
+          : MIN_MOVEMENT_METERS + 1;
+
+      const adaptiveThreshold = Math.max(
+        MIN_MOVEMENT_METERS,
+        Math.min((accuracy ?? MIN_MOVEMENT_METERS) * 0.75, 25)
+      );
+      if (dist < adaptiveThreshold) {
+        continue;
+      }
+
+      if (lastTime && elapsedMs > 0) {
+        const speedMps = dist / (elapsedMs / 1000);
+        if (speedMps > MAX_REALISTIC_SPEED_MPS) {
+          continue;
+        }
+      }
+
+      const capturedAt = getLocalDateTimeString(new Date(timestamp));
+      const tempId = `bg-${timestamp}-${Math.random().toString(36).slice(2, 6)}`;
+
+      newTrailPoints.push({
+        id: tempId,
+        logId: activeLogId,
+        kind: 'MOVE',
+        latitude,
+        longitude,
+        accuracy: accuracy ?? null,
+        capturedAt,
+        distanceFromPrevMeters: Math.round(lastLat !== null ? dist : 0),
+        synced: false,
+      });
+
+      batchPoints.push({
+        tempId,
+        logId: activeLogId,
+        latitude,
+        longitude,
+        capturedAt,
+      });
+
+      lastLat = latitude;
+      lastLng = longitude;
+      lastTime = timestamp;
+    }
+
+    if (batchPoints.length === 0) return;
+
+    await saveActiveShiftMeta({
+      ...meta,
+      logId: activeLogId,
+      lastLat,
+      lastLng,
+      lastTime,
+    });
+
+    await saveCachedAttendance(meta.userId, meta.logDate, {
+      log: cached.log,
+      trail: [...cached.trail, ...newTrailPoints],
+      updatedAt: Date.now(),
+    });
+
+    await enqueueSyncItem({
+      id: `bg-gps-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      type: 'GPS_BATCH',
+      createdAt: Date.now(),
+      payload: {
+        userId: meta.userId,
+        logDate: meta.logDate,
+        points: batchPoints,
+      },
+    });
+
+    // Opportunistically flush to server if online (silently stays queued if offline)
+    await runOfflineSync().catch(() => {});
+  });
+}
+
+export async function startBackgroundGpsService(meta: ActiveShiftMeta): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+
+  await saveActiveShiftMeta(meta);
+
+  const fg = await Location.getForegroundPermissionsAsync();
+  if (fg.status !== 'granted') {
+    const reqFg = await Location.requestForegroundPermissionsAsync();
+    if (reqFg.status !== 'granted') return false;
+  }
+
+  const bg = await Location.getBackgroundPermissionsAsync();
+  if (bg.status !== 'granted') {
+    const reqBg = await Location.requestBackgroundPermissionsAsync();
+    if (reqBg.status !== 'granted') {
+      // Foreground tracking will still work, even if user declined "Allow all the time"
+      return false;
+    }
+  }
+
+  const alreadyRunning = await Location.hasStartedLocationUpdatesAsync(BACKGROUND_GPS_TASK).catch(
+    () => false
+  );
+  if (alreadyRunning) return true;
+
+  await Location.startLocationUpdatesAsync(BACKGROUND_GPS_TASK, {
+    accuracy: Location.Accuracy.High,
+    distanceInterval: 10,
+    timeInterval: 15000,
+    deferredUpdatesInterval: 30000,
+    deferredUpdatesDistance: 10,
+    showsBackgroundLocationIndicator: true,
+    pausesUpdatesAutomatically: false,
+    foregroundService: {
+      notificationTitle: 'VOS GPS Monitoring Active',
+      notificationBody: 'Recording field movements while you are timed in.',
+      notificationColor: '#0B1F3A',
+    },
+  });
+
+  return true;
+}
+
+export async function stopBackgroundGpsService(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  await clearActiveShiftMeta();
+  const running = await Location.hasStartedLocationUpdatesAsync(BACKGROUND_GPS_TASK).catch(
+    () => false
+  );
+  if (running) {
+    await Location.stopLocationUpdatesAsync(BACKGROUND_GPS_TASK).catch(() => {});
+  }
+}

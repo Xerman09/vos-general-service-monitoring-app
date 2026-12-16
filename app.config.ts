@@ -42,10 +42,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-location',
       {
         locationAlwaysAndWhenInUsePermission:
-          'VOS General Service Monitoring requires GPS to remain active while you are timed in to track field movements.',
+          'VOS General Service Monitoring requires GPS to remain active even when the screen is locked while you are timed in.',
         locationWhenInUsePermission:
           'VOS General Service Monitoring requires GPS access to verify your location on Time In and track movements during duty.',
         isAndroidForegroundServiceEnabled: true,
+        isAndroidBackgroundLocationEnabled: true,
+        isIosBackgroundLocationEnabled: true,
       },
     ],
     [
