@@ -18,6 +18,7 @@ import {
   CloudOff,
   Eye,
   EyeOff,
+  Fingerprint,
   KeyRound,
   Lock,
   Mail,
@@ -57,7 +58,13 @@ function getErrorMeta(code: AuthErrorCode): {
 }
 
 export default function LoginScreen() {
-  const { session, signIn } = useAuth();
+  const {
+    session,
+    signIn,
+    signInWithBiometrics,
+    biometricCapability,
+    biometricEnrolledEmail,
+  } = useAuth();
   const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { width } = useWindowDimensions();
   const isWideWeb = Platform.OS === 'web' && width > 560;
@@ -81,6 +88,22 @@ export default function LoginScreen() {
     setSubmitting(true);
     try {
       const result = await signIn(email, password);
+      if (!result.ok) {
+        setErrorState({ code: result.code, message: result.message });
+        return;
+      }
+      router.replace('/');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleBiometricLogin() {
+    if (submitting) return;
+    setErrorState(null);
+    setSubmitting(true);
+    try {
+      const result = await signInWithBiometrics();
       if (!result.ok) {
         setErrorState({ code: result.code, message: result.message });
         return;
@@ -267,6 +290,24 @@ export default function LoginScreen() {
                     </>
                   )}
                 </Pressable>
+
+                {biometricCapability.available && biometricEnrolledEmail && (
+                  <Pressable
+                    onPress={handleBiometricLogin}
+                    disabled={submitting}
+                    style={({ pressed }) => [
+                      styles.biometricBtn,
+                      pressed && !submitting && styles.biometricBtnPressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Sign in with ${biometricCapability.label}`}
+                  >
+                    <Fingerprint size={18} color={colors.accent} strokeWidth={2} />
+                    <Text style={styles.biometricBtnText}>
+                      Sign in with {biometricCapability.label}
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             </View>
 
@@ -462,6 +503,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.2,
     color: colors.inkOnBrand,
+  },
+  biometricBtn: {
+    height: 46,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceInput,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  biometricBtnPressed: {
+    backgroundColor: colors.surfaceElevated,
+  },
+  biometricBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
   },
   footer: {
     alignItems: 'center',

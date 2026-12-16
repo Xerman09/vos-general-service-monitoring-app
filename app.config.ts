@@ -58,6 +58,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     [
+      'expo-local-authentication',
+      {
+        faceIDPermission: 'Allow VOS General Service Monitoring to use Face ID or Fingerprint to sign you in.',
+      },
+    ],
+    [
       'expo-build-properties',
       {
         android: {

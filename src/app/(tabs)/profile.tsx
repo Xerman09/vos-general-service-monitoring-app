@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LogOut } from 'lucide-react-native';
+import { Fingerprint, LogOut } from 'lucide-react-native';
 import { router } from 'expo-router';
 
 import { useAuth } from '../../context/AuthContext';
@@ -8,7 +8,13 @@ import { colors, radius, spacing } from '../../theme/tokens';
 import { getUserFullName, getUserInitials, isTruthyFlag } from '../../types/user';
 
 export default function ProfileTabScreen() {
-  const { session, signOut } = useAuth();
+  const {
+    session,
+    signOut,
+    biometricCapability,
+    biometricEnrolledEmail,
+    disableBiometricLogin,
+  } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
 
   if (!session) return null;
@@ -78,6 +84,33 @@ export default function ProfileTabScreen() {
         />
         <RecordRow label="Date of Hire" value={user.user_dateOfHire || '—'} isLast />
       </View>
+
+      {/* Biometric Security Status */}
+      {biometricCapability.available && (
+        <View style={styles.biometricCard}>
+          <View style={styles.biometricLeft}>
+            <View style={styles.biometricIcon}>
+              <Fingerprint size={18} color={colors.accent} strokeWidth={2} />
+            </View>
+            <View style={styles.biometricInfo}>
+              <Text style={styles.biometricTitle}>{biometricCapability.label} Login</Text>
+              <Text style={styles.biometricSub}>
+                {biometricEnrolledEmail
+                  ? 'Enabled for quick sign-in on this device'
+                  : 'Sign in with password to enable'}
+              </Text>
+            </View>
+          </View>
+          {biometricEnrolledEmail && (
+            <Pressable
+              onPress={disableBiometricLogin}
+              style={({ pressed }) => [styles.disableBtn, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={styles.disableText}>Disable</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
 
       {/* Sign Out Button */}
       <Pressable
@@ -250,6 +283,59 @@ const styles = StyleSheet.create({
     color: colors.ink,
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
+  },
+  biometricCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+  },
+  biometricLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  biometricIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.md,
+    backgroundColor: colors.accentTint,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  biometricInfo: {
+    flex: 1,
+  },
+  biometricTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  biometricSub: {
+    fontSize: 12,
+    color: colors.inkSecondary,
+    marginTop: 2,
+  },
+  disableBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceInput,
+  },
+  disableText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.inkSecondary,
   },
   signOutBtn: {
     flexDirection: 'row',

@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '../tasks/backgroundLocationTask';
+import { BiometricEnrollModal } from '../components/BiometricEnrollModal';
 import { SosModal } from '../components/SosModal';
 import { UpdateModal } from '../components/UpdateModal';
 import { ActivityProvider } from '../context/ActivityContext';
@@ -29,6 +30,7 @@ export default function RootLayout() {
                     animation: 'fade',
                   }}
                 />
+                <BiometricEnrollModal />
                 <SosModal />
                 <UpdateModal />
               </SosProvider>
