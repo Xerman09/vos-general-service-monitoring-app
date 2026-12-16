@@ -6,6 +6,7 @@ import type { CreateSosInput, SosAlert } from '../types/sos';
 
 const QUEUE_KEY = 'vos_offline_sync_queue_v1';
 const ATTENDANCE_CACHE_PREFIX = 'vos_attendance_cache_v1_';
+const ATTENDANCE_HISTORY_PREFIX = 'vos_attendance_history_v1_';
 const ACTIVITIES_CACHE_PREFIX = 'vos_activities_cache_v1_';
 const SOS_CACHE_PREFIX = 'vos_sos_cache_v1_';
 
@@ -117,6 +118,31 @@ export async function saveCachedAttendance(
     await AsyncStorage.setItem(
       `${ATTENDANCE_CACHE_PREFIX}${userId}_${logDate}`,
       JSON.stringify(state)
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function loadCachedAttendanceHistory(userId: number): Promise<AttendanceLog[]> {
+  try {
+    const raw = await AsyncStorage.getItem(`${ATTENDANCE_HISTORY_PREFIX}${userId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as AttendanceLog[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCachedAttendanceHistory(
+  userId: number,
+  items: AttendanceLog[]
+): Promise<void> {
+  try {
+    await AsyncStorage.setItem(
+      `${ATTENDANCE_HISTORY_PREFIX}${userId}`,
+      JSON.stringify(items.slice(0, 60))
     );
   } catch {
     // Ignore storage errors

@@ -15,6 +15,7 @@ import {
 } from '../tasks/backgroundLocationTask';
 
 import {
+  fetchAttendanceHistory,
   fetchTodayAttendance,
   punchAttendance,
   recordGpsMovementBatch,
@@ -28,7 +29,9 @@ import {
 import {
   enqueueSyncItem,
   loadCachedAttendance,
+  loadCachedAttendanceHistory,
   saveCachedAttendance,
+  saveCachedAttendanceHistory,
 } from '../services/offlineStore';
 import {
   extractLatLng,
@@ -57,6 +60,7 @@ interface QueuedPoint extends GpsBatchPoint {
 
 interface AttendanceContextValue {
   todayLog: AttendanceLog | null;
+  attendanceHistory: AttendanceLog[];
   isTimedIn: boolean;
   isCompletedToday: boolean;
   isLoading: boolean;
@@ -119,6 +123,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   const { isOnline, syncVersion, refreshPendingCount, triggerSync } = useOffline();
 
   const [todayLog, setTodayLog] = useState<AttendanceLog | null>(null);
+  const [rawHistory, setRawHistory] = useState<AttendanceLog[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isPunching, setIsPunching] = useState(false);
   const [gpsActive, setGpsActive] = useState(false);
@@ -247,6 +252,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   const refreshToday = useCallback(async () => {
     if (!session) {
       setTodayLog(null);
+      setRawHistory([]);
       setMovementTrail([]);
       return;
     }
@@ -254,7 +260,13 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     const today = getLocalDateString();
 
     // 1. Offline-first: immediately hydrate from local cache
-    const cached = await loadCachedAttendance(session.user.user_id, today);
+    const [cached, cachedHistory] = await Promise.all([
+      loadCachedAttendance(session.user.user_id, today),
+      loadCachedAttendanceHistory(session.user.user_id),
+    ]);
+    if (cachedHistory.length > 0) {
+      setRawHistory(cachedHistory);
+    }
     if (cached) {
       setTodayLog(cached.log);
       setMovementTrail(cached.trail);
@@ -276,7 +288,14 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     setIsLoading(true);
     setActionError(null);
     try {
-      const res = await fetchTodayAttendance(session.user.user_id, today);
+      const [res, histRes] = await Promise.all([
+        fetchTodayAttendance(session.user.user_id, today),
+        fetchAttendanceHistory(session.user.user_id, 30),
+      ]);
+      if (histRes.ok) {
+        setRawHistory(histRes.items);
+        await saveCachedAttendanceHistory(session.user.user_id, histRes.items);
+      }
       if (res.ok) {
         if (res.log) {
           setTodayLog(res.log);
@@ -309,6 +328,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       pendingQueueRef.current = [];
       setPendingSyncCount(0);
       setTodayLog(null);
+      setRawHistory([]);
       setMovementTrail([]);
       setCurrentCoords(null);
       setGpsWarning(null);
@@ -718,9 +738,17 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     [movementTrail]
   );
 
+  // Merge today's live/offline log cleanly at the top of attendanceHistory
+  const attendanceHistory = useMemo(() => {
+    if (!todayLog) return rawHistory;
+    const filtered = rawHistory.filter((item) => item.log_date !== todayLog.log_date);
+    return [todayLog, ...filtered].sort((a, b) => b.log_date.localeCompare(a.log_date));
+  }, [todayLog, rawHistory]);
+
   const value = useMemo(
     () => ({
       todayLog,
+      attendanceHistory,
       isTimedIn,
       isCompletedToday,
       isLoading,
@@ -739,6 +767,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     }),
     [
       todayLog,
+      attendanceHistory,
       isTimedIn,
       isCompletedToday,
       isLoading,

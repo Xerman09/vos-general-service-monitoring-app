@@ -70,6 +70,43 @@ export async function fetchTodayAttendance(
   }
 }
 
+export async function fetchAttendanceHistory(
+  userId: number,
+  limit = 30
+): Promise<{ ok: true; items: AttendanceLog[] } | { ok: false; message: string }> {
+  try {
+    if (Platform.OS === 'web') {
+      const qs = new URLSearchParams({ user_id: String(userId), limit: String(limit) });
+      const res = await fetch(`/api/attendance/history?${qs.toString()}`);
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        return { ok: false, message: data?.message ?? `HTTP ${res.status}` };
+      }
+      return { ok: true, items: Array.isArray(data.items) ? data.items : [] };
+    }
+
+    const base = getDirectusBase();
+    const query = new URLSearchParams({
+      'filter[user_id][_eq]': String(userId),
+      sort: '-log_date',
+      limit: String(limit),
+    });
+    const res = await fetch(`${base}/items/attendance_log?${query.toString()}`, {
+      headers: getDirectusHeaders(),
+    });
+    if (!res.ok) {
+      return { ok: false, message: `Directus returned HTTP ${res.status}` };
+    }
+    const payload = (await res.json()) as { data?: AttendanceLog[] };
+    return { ok: true, items: Array.isArray(payload.data) ? payload.data : [] };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : 'Unable to load attendance history.',
+    };
+  }
+}
+
 export async function punchAttendance(params: {
   action: 'TIME_IN' | 'TIME_OUT';
   userId: number;

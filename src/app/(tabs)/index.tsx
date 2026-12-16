@@ -19,6 +19,7 @@ import {
 import { router } from 'expo-router';
 
 import { ActivityFeed } from '../../components/ActivityFeed';
+import { AttendanceHistory } from '../../components/AttendanceHistory';
 import { useActivities } from '../../context/ActivityContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
@@ -40,6 +41,7 @@ export default function HomeTabScreen() {
   const { activities } = useActivities();
   const {
     todayLog,
+    attendanceHistory,
     isTimedIn,
     isCompletedToday,
     isLoading,
@@ -286,6 +288,9 @@ export default function HomeTabScreen() {
 
       {/* Logged Activities Feed */}
       <ActivityFeed activities={activities} />
+
+      {/* Attendance Log History */}
+      <AttendanceHistory logs={attendanceHistory} />
     </ScrollView>
   );
 }
