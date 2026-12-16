@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState } from '../../components/EmptyState';
+import { GpsTrackMap } from '../../components/GpsTrackMap';
 import { useAttendance } from '../../context/AttendanceContext';
 import { colors, radius, spacing } from '../../theme/tokens';
 import { formatTimeDisplay } from '../../types/attendance';
@@ -28,6 +29,14 @@ export default function MonitorTabScreen() {
         />
       ) : (
         <>
+          {/* E-Car Style Live GPS Route Polyline Map */}
+          <GpsTrackMap
+            points={movementTrail}
+            currentCoords={currentCoords}
+            isLive={isTimedIn && gpsActive}
+            height={300}
+          />
+
           {/* Live Summary Strip */}
           <View style={styles.summaryCard}>
             <View style={styles.summaryTop}>
