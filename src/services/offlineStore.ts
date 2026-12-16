@@ -2,10 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { CreateActivityInput, ServiceActivity } from '../types/activity';
 import type { AttendanceLog, MovementPoint } from '../types/attendance';
+import type { CreateSosInput, SosAlert } from '../types/sos';
 
 const QUEUE_KEY = 'vos_offline_sync_queue_v1';
 const ATTENDANCE_CACHE_PREFIX = 'vos_attendance_cache_v1_';
 const ACTIVITIES_CACHE_PREFIX = 'vos_activities_cache_v1_';
+const SOS_CACHE_PREFIX = 'vos_sos_cache_v1_';
 
 export type OfflineQueueItem =
   | {
@@ -47,6 +49,15 @@ export type OfflineQueueItem =
         localActivityId: string;
         input: CreateActivityInput;
       };
+    }
+  | {
+      id: string;
+      type: 'SOS';
+      createdAt: number;
+      payload: {
+        localSosId: string;
+        input: CreateSosInput;
+      };
     };
 
 export interface CachedAttendanceState {
@@ -74,9 +85,12 @@ export async function saveSyncQueue(items: OfflineQueueItem[]): Promise<void> {
   }
 }
 
-export async function enqueueSyncItem(item: OfflineQueueItem): Promise<OfflineQueueItem[]> {
+export async function enqueueSyncItem(
+  item: OfflineQueueItem,
+  options?: { highPriority?: boolean }
+): Promise<OfflineQueueItem[]> {
   const queue = await loadSyncQueue();
-  const next = [...queue, item];
+  const next = options?.highPriority ? [item, ...queue] : [...queue, item];
   await saveSyncQueue(next);
   return next;
 }
@@ -128,6 +142,28 @@ export async function saveCachedActivities(
     await AsyncStorage.setItem(
       `${ACTIVITIES_CACHE_PREFIX}${userId}`,
       JSON.stringify(items.slice(0, 100))
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function loadCachedSosAlerts(userId: number): Promise<SosAlert[]> {
+  try {
+    const raw = await AsyncStorage.getItem(`${SOS_CACHE_PREFIX}${userId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as SosAlert[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCachedSosAlerts(userId: number, items: SosAlert[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(
+      `${SOS_CACHE_PREFIX}${userId}`,
+      JSON.stringify(items.slice(0, 50))
     );
   } catch {
     // Ignore storage errors

@@ -1,9 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Bell, Menu } from 'lucide-react-native';
+import { Bell, Menu, ShieldAlert } from 'lucide-react-native';
 import { router } from 'expo-router';
 
 import { useAuth } from '../context/AuthContext';
+import { useSos } from '../context/SosContext';
 import { colors, radius, spacing } from '../theme/tokens';
 import { getUserInitials } from '../types/user';
 import { VosLogo } from './VosLogo';
@@ -15,6 +16,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ title, onOpenDrawer }: AppHeaderProps) {
   const { session } = useAuth();
+  const { openSosModal } = useSos();
   const initials = session ? getUserInitials(session.user) : 'VS';
 
   return (
@@ -39,6 +41,17 @@ export function AppHeader({ title, onOpenDrawer }: AppHeaderProps) {
       </View>
 
       <View style={styles.right}>
+        <Pressable
+          onPress={openSosModal}
+          hitSlop={6}
+          style={({ pressed }) => [styles.sosBtn, pressed && { opacity: 0.85 }]}
+          accessibilityLabel="Emergency SOS"
+          accessibilityRole="button"
+        >
+          <ShieldAlert size={13} color={colors.danger} strokeWidth={2.4} />
+          <Text style={styles.sosText}>SOS</Text>
+        </Pressable>
+
         <Pressable
           onPress={() => router.replace('/alerts')}
           hitSlop={8}
@@ -92,6 +105,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  sosBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    backgroundColor: colors.dangerTint,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+    marginRight: 2,
+  },
+  sosText: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    color: colors.danger,
   },
   iconBtn: {
     width: 36,

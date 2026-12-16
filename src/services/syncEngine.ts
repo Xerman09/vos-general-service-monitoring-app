@@ -3,13 +3,16 @@ import { punchAttendance, recordGpsMovementBatch } from './attendanceService';
 import {
   loadCachedActivities,
   loadCachedAttendance,
+  loadCachedSosAlerts,
   loadSyncQueue,
   remapLogIdInQueue,
   saveCachedActivities,
   saveCachedAttendance,
+  saveCachedSosAlerts,
   saveSyncQueue,
   type OfflineQueueItem,
 } from './offlineStore';
+import { sendSosAlertRemote } from './sosService';
 
 export interface SyncRunResult {
   syncedCount: number;
@@ -143,6 +146,27 @@ export function runOfflineSync(): Promise<SyncRunResult> {
           );
         } else if (remoteRes.tableMissing) {
           // Table not created in Directus yet — keep stored locally without blocking queue
+          continue;
+        } else {
+          hadErrors = true;
+          remaining.push(...queue.slice(i));
+          break;
+        }
+        continue;
+      }
+
+      if (item.type === 'SOS') {
+        const remoteRes = await sendSosAlertRemote(item.payload.input);
+        if (remoteRes.ok) {
+          syncedCount++;
+          const cachedSos = await loadCachedSosAlerts(item.payload.input.user_id);
+          await saveCachedSosAlerts(
+            item.payload.input.user_id,
+            cachedSos.map((s) =>
+              String(s.sos_id) === item.payload.localSosId ? remoteRes.item : s
+            )
+          );
+        } else if (remoteRes.tableMissing) {
           continue;
         } else {
           hadErrors = true;
