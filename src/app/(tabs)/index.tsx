@@ -289,8 +289,8 @@ export default function HomeTabScreen() {
       {/* Logged Activities Feed */}
       <ActivityFeed activities={activities} />
 
-      {/* Attendance Log History */}
-      <AttendanceHistory logs={attendanceHistory} />
+      {/* Attendance Log History (with per-day activities) */}
+      <AttendanceHistory logs={attendanceHistory} activities={activities} />
     </ScrollView>
   );
 }

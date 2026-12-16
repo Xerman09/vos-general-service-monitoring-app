@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Image,
   Modal,
@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import {
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Paperclip,
@@ -20,6 +21,28 @@ import { router } from 'expo-router';
 
 import { colors, radius, spacing } from '../theme/tokens';
 import type { ActivityAttachment, ServiceActivity } from '../types/activity';
+import { getLocalDateString } from '../types/attendance';
+
+function formatDayGroupLabel(dateStr: string): string {
+  const today = getLocalDateString();
+  const yesterdayDate = new Date();
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterday = getLocalDateString(yesterdayDate);
+
+  if (dateStr === today) return 'Today';
+  if (dateStr === yesterday) return 'Yesterday';
+
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3) return dateStr;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
 interface ActivityFeedProps {
   activities: ServiceActivity[];
@@ -32,6 +55,17 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
     index: number;
     title: string;
   } | null>(null);
+
+  const groupedDays = useMemo(() => {
+    const map = new Map<string, ServiceActivity[]>();
+    for (const act of activities) {
+      const dayKey = (act.activity_time || '').slice(0, 10) || getLocalDateString();
+      const list = map.get(dayKey) ?? [];
+      list.push(act);
+      map.set(dayKey, list);
+    }
+    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [activities]);
 
   if (activities.length === 0) return null;
 
@@ -77,99 +111,118 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
         </Pressable>
       </View>
 
-      {/* Activity Cards */}
-      <View style={styles.cardsStack}>
-        {activities.map((act) => {
-          const id = String(act.activity_id);
-          const isExpanded = Boolean(expandedIds[id]);
-          const photos = getAttachments(act);
+      {/* Activities Grouped Per Day */}
+      <View style={styles.daysStack}>
+        {groupedDays.map(([dateKey, dayItems]) => (
+          <View key={dateKey} style={styles.dayGroup}>
+            <View style={styles.dayHeader}>
+              <Calendar size={12} color={colors.accent} strokeWidth={2} />
+              <Text style={styles.dayHeaderText}>{formatDayGroupLabel(dateKey)}</Text>
+              <Text style={styles.dayHeaderCount}>
+                {dayItems.length} {dayItems.length === 1 ? 'activity' : 'activities'}
+              </Text>
+            </View>
 
-          return (
-            <Pressable
-              key={id}
-              onPress={() => toggleExpand(id)}
-              style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-            >
-              {/* Title + Sync Status */}
-              <View style={styles.cardTop}>
-                <Text style={styles.cardTitle} numberOfLines={isExpanded ? undefined : 2}>
-                  {act.name}
-                </Text>
-                <View style={[styles.syncBadge, act.synced ? styles.syncBadgeOk : styles.syncBadgePending]}>
-                  <View
-                    style={[
-                      styles.syncDot,
-                      { backgroundColor: act.synced ? colors.success : colors.accent },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.syncText,
-                      { color: act.synced ? colors.success : colors.accent },
-                    ]}
+            <View style={styles.cardsStack}>
+              {dayItems.map((act) => {
+                const id = String(act.activity_id);
+                const isExpanded = Boolean(expandedIds[id]);
+                const photos = getAttachments(act);
+
+                return (
+                  <Pressable
+                    key={id}
+                    onPress={() => toggleExpand(id)}
+                    style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
                   >
-                    {act.synced ? 'Synced' : 'Local'}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Requested By Row */}
-              <View style={styles.requesterRow}>
-                <User size={13} color={colors.inkMuted} strokeWidth={2} />
-                <Text style={styles.requesterLabel}>Requested by</Text>
-                <Text style={styles.requesterValue} numberOfLines={1}>
-                  {act.requested_by}
-                </Text>
-              </View>
-
-              {/* Description */}
-              {Boolean(act.description) && (
-                <Text
-                  style={styles.description}
-                  numberOfLines={isExpanded ? undefined : 3}
-                >
-                  {act.description}
-                </Text>
-              )}
-
-              {/* Photo Thumbnails Strip */}
-              {photos.length > 0 && (
-                <View style={styles.attachmentsBlock}>
-                  <View style={styles.attachmentsHeader}>
-                    <Paperclip size={12} color={colors.inkMuted} strokeWidth={2} />
-                    <Text style={styles.attachmentsLabel}>
-                      {photos.length} {photos.length === 1 ? 'Photo' : 'Photos'}
-                    </Text>
-                  </View>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.thumbRow}
-                  >
-                    {photos.map((photo, idx) => (
-                      <Pressable
-                        key={`${photo.uri}-${idx}`}
-                        onPress={() =>
-                          setLightbox({
-                            items: photos,
-                            index: idx,
-                            title: act.name,
-                          })
-                        }
-                        style={({ pressed }) => [
-                          styles.thumbWrap,
-                          pressed && { opacity: 0.8 },
+                    {/* Title + Sync Status */}
+                    <View style={styles.cardTop}>
+                      <Text style={styles.cardTitle} numberOfLines={isExpanded ? undefined : 2}>
+                        {act.name}
+                      </Text>
+                      <View
+                        style={[
+                          styles.syncBadge,
+                          act.synced ? styles.syncBadgeOk : styles.syncBadgePending,
                         ]}
                       >
-                        <Image source={{ uri: photo.uri }} style={styles.thumbImg} />
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
+                        <View
+                          style={[
+                            styles.syncDot,
+                            { backgroundColor: act.synced ? colors.success : colors.accent },
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.syncText,
+                            { color: act.synced ? colors.success : colors.accent },
+                          ]}
+                        >
+                          {act.synced ? 'Synced' : 'Local'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Requested By Row */}
+                    <View style={styles.requesterRow}>
+                      <User size={13} color={colors.inkMuted} strokeWidth={2} />
+                      <Text style={styles.requesterLabel}>Requested by</Text>
+                      <Text style={styles.requesterValue} numberOfLines={1}>
+                        {act.requested_by}
+                      </Text>
+                    </View>
+
+                    {/* Description */}
+                    {Boolean(act.description) && (
+                      <Text
+                        style={styles.description}
+                        numberOfLines={isExpanded ? undefined : 3}
+                      >
+                        {act.description}
+                      </Text>
+                    )}
+
+                    {/* Photo Thumbnails Strip */}
+                    {photos.length > 0 && (
+                      <View style={styles.attachmentsBlock}>
+                        <View style={styles.attachmentsHeader}>
+                          <Paperclip size={12} color={colors.inkMuted} strokeWidth={2} />
+                          <Text style={styles.attachmentsLabel}>
+                            {photos.length} {photos.length === 1 ? 'Photo' : 'Photos'}
+                          </Text>
+                        </View>
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={styles.thumbRow}
+                        >
+                          {photos.map((photo, idx) => (
+                            <Pressable
+                              key={`${photo.uri}-${idx}`}
+                              onPress={() =>
+                                setLightbox({
+                                  items: photos,
+                                  index: idx,
+                                  title: act.name,
+                                })
+                              }
+                              style={({ pressed }) => [
+                                styles.thumbWrap,
+                                pressed && { opacity: 0.8 },
+                              ]}
+                            >
+                              <Image source={{ uri: photo.uri }} style={styles.thumbImg} />
+                            </Pressable>
+                          ))}
+                        </ScrollView>
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ))}
       </View>
 
       {/* Full-Screen Photo Lightbox Modal */}
@@ -305,6 +358,30 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: colors.ink,
+  },
+  daysStack: {
+    gap: spacing.lg,
+  },
+  dayGroup: {
+    gap: spacing.sm,
+  },
+  dayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 2,
+  },
+  dayHeaderText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.ink,
+    flex: 1,
+  },
+  dayHeaderCount: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.inkMuted,
+    fontVariant: ['tabular-nums'],
   },
   cardsStack: {
     gap: spacing.md,

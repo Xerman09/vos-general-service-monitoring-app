@@ -1,12 +1,21 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Calendar, Clock } from 'lucide-react-native';
+import {
+  Briefcase,
+  Calendar,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Paperclip,
+} from 'lucide-react-native';
 
 import { colors, radius, spacing } from '../theme/tokens';
-import { formatTimeDisplay, type AttendanceLog } from '../types/attendance';
+import type { ServiceActivity } from '../types/activity';
+import { formatTimeDisplay, getLocalDateString, type AttendanceLog } from '../types/attendance';
 
 interface AttendanceHistoryProps {
   logs: AttendanceLog[];
+  activities: ServiceActivity[];
 }
 
 function formatReadableDate(dateStr: string): string {
@@ -63,12 +72,31 @@ function getStatusColor(status: string): { bg: string; border: string; text: str
   };
 }
 
-export function AttendanceHistory({ logs }: AttendanceHistoryProps) {
+export function AttendanceHistory({ logs, activities }: AttendanceHistoryProps) {
+  const today = getLocalDateString();
   const [showAll, setShowAll] = useState(false);
+  const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({
+    [today]: true,
+  });
+
+  const activitiesByDate = useMemo(() => {
+    const map: Record<string, ServiceActivity[]> = {};
+    for (const act of activities) {
+      const dateKey = (act.activity_time || '').slice(0, 10);
+      if (!dateKey) continue;
+      if (!map[dateKey]) map[dateKey] = [];
+      map[dateKey].push(act);
+    }
+    return map;
+  }, [activities]);
 
   if (logs.length === 0) return null;
 
   const visibleLogs = showAll ? logs : logs.slice(0, 5);
+
+  function toggleDate(dateStr: string) {
+    setExpandedDates((prev) => ({ ...prev, [dateStr]: !prev[dateStr] }));
+  }
 
   return (
     <View style={styles.section}>
@@ -98,6 +126,8 @@ export function AttendanceHistory({ logs }: AttendanceHistoryProps) {
           const statusStyle = getStatusColor(item.status || 'On Time');
           const duration = computeDuration(item.time_in, item.time_out);
           const approvalLabel = (item.approve_status || 'pending').toLowerCase();
+          const dayActivities = activitiesByDate[item.log_date] ?? [];
+          const isExpanded = Boolean(expandedDates[item.log_date]);
 
           return (
             <View
@@ -145,6 +175,69 @@ export function AttendanceHistory({ logs }: AttendanceHistoryProps) {
                   {approvalLabel.charAt(0).toUpperCase() + approvalLabel.slice(1)}
                 </Text>
               </View>
+
+              {/* Per-Day Activities Accordion */}
+              {dayActivities.length > 0 && (
+                <View style={styles.dayActivitiesWrap}>
+                  <Pressable
+                    onPress={() => toggleDate(item.log_date)}
+                    style={({ pressed }) => [
+                      styles.dayActivitiesToggle,
+                      pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <View style={styles.dayActivitiesLeft}>
+                      <Briefcase size={12} color={colors.accent} strokeWidth={2} />
+                      <Text style={styles.dayActivitiesCount}>
+                        {dayActivities.length}{' '}
+                        {dayActivities.length === 1 ? 'activity' : 'activities'} on this day
+                      </Text>
+                    </View>
+                    {isExpanded ? (
+                      <ChevronUp size={14} color={colors.inkMuted} strokeWidth={2} />
+                    ) : (
+                      <ChevronDown size={14} color={colors.inkMuted} strokeWidth={2} />
+                    )}
+                  </Pressable>
+
+                  {isExpanded && (
+                    <View style={styles.dayActivitiesList}>
+                      {dayActivities.map((act, aIdx) => {
+                        const photoCount = act.attachments?.length ?? (act.attachment_name ? 1 : 0);
+                        return (
+                          <View
+                            key={String(act.activity_id)}
+                            style={[
+                              styles.dayActItem,
+                              aIdx < dayActivities.length - 1 && styles.dayActItemBorder,
+                            ]}
+                          >
+                            <View style={styles.dayActTop}>
+                              <Text style={styles.dayActName} numberOfLines={1}>
+                                {act.name}
+                              </Text>
+                              {photoCount > 0 && (
+                                <View style={styles.dayActPhotoPill}>
+                                  <Paperclip size={10} color={colors.inkMuted} strokeWidth={2} />
+                                  <Text style={styles.dayActPhotoText}>{photoCount}</Text>
+                                </View>
+                              )}
+                            </View>
+                            <Text style={styles.dayActReq} numberOfLines={1}>
+                              Requested by {act.requested_by}
+                            </Text>
+                            {Boolean(act.description) && (
+                              <Text style={styles.dayActDesc} numberOfLines={2}>
+                                {act.description}
+                              </Text>
+                            )}
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              )}
             </View>
           );
         })}
@@ -265,5 +358,81 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: colors.inkMuted,
+  },
+  dayActivitiesWrap: {
+    marginTop: 4,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceInput,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  dayActivitiesToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  dayActivitiesLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dayActivitiesCount: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  dayActivitiesList: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  dayActItem: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  dayActItemBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  dayActTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  dayActName: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  dayActPhotoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceElevated,
+  },
+  dayActPhotoText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.inkSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  dayActReq: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.accent,
+  },
+  dayActDesc: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.inkSecondary,
+    marginTop: 1,
   },
 });
