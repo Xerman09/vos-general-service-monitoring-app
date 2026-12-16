@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import { env } from '../config/env';
 import type {
+  ActivityAttachment,
   ActivityAttachmentDraft,
   CreateActivityInput,
   ServiceActivity,
@@ -71,14 +72,18 @@ export async function createActivityRemote(
   | { ok: true; item: ServiceActivity }
   | { ok: false; tableMissing?: boolean; message: string }
 > {
-  let uploadedFileId: string | null = null;
-  let uploadedFileUrl: string | null = null;
+  const uploadedAttachments: ActivityAttachment[] = await Promise.all(
+    input.attachments.map(async (draft) => {
+      const uploaded = await uploadAttachment(draft);
+      return {
+        id: uploaded.fileId,
+        uri: uploaded.fileUrl ?? draft.uri,
+        name: draft.fileName,
+      };
+    })
+  );
 
-  if (input.attachment) {
-    const uploaded = await uploadAttachment(input.attachment);
-    uploadedFileId = uploaded.fileId;
-    uploadedFileUrl = uploaded.fileUrl;
-  }
+  const primary = uploadedAttachments[0] ?? null;
 
   const recordPayload = {
     user_id: input.user_id,
@@ -86,8 +91,12 @@ export async function createActivityRemote(
     name: input.name.trim(),
     requested_by: input.requested_by.trim(),
     description: input.description.trim(),
-    attachment_id: uploadedFileId,
-    attachment_name: input.attachment?.fileName ?? null,
+    attachment_id: primary?.id ?? null,
+    attachment_name:
+      uploadedAttachments.length > 0
+        ? uploadedAttachments.map((a) => a.name).join(', ')
+        : null,
+    attachments_json: uploadedAttachments.length > 0 ? JSON.stringify(uploadedAttachments) : null,
     latitude: input.latitude !== null ? Number(input.latitude.toFixed(6)) : null,
     longitude: input.longitude !== null ? Number(input.longitude.toFixed(6)) : null,
     activity_time: input.activity_time,
@@ -112,7 +121,8 @@ export async function createActivityRemote(
           ok: true,
           item: {
             ...data.item,
-            attachment_uri: uploadedFileUrl ?? input.attachment?.uri ?? null,
+            attachment_uri: primary?.uri ?? null,
+            attachments: uploadedAttachments,
             synced: true,
           },
         };
@@ -147,7 +157,8 @@ export async function createActivityRemote(
       ok: true,
       item: {
         ...payload.data,
-        attachment_uri: uploadedFileUrl ?? input.attachment?.uri ?? null,
+        attachment_uri: primary?.uri ?? null,
+        attachments: uploadedAttachments,
         synced: true,
       },
     };
@@ -260,6 +271,13 @@ export async function createActivity(
 }
 
 function buildLocalActivity(input: CreateActivityInput): ServiceActivity {
+  const attachments: ActivityAttachment[] = input.attachments.map((a) => ({
+    id: null,
+    uri: a.uri,
+    name: a.fileName,
+  }));
+  const primary = attachments[0] ?? null;
+
   return {
     activity_id: `local-${Date.now()}`,
     user_id: input.user_id,
@@ -268,8 +286,10 @@ function buildLocalActivity(input: CreateActivityInput): ServiceActivity {
     requested_by: input.requested_by.trim(),
     description: input.description.trim(),
     attachment_id: null,
-    attachment_uri: input.attachment?.uri ?? null,
-    attachment_name: input.attachment?.fileName ?? null,
+    attachment_uri: primary?.uri ?? null,
+    attachment_name:
+      attachments.length > 0 ? attachments.map((a) => a.name).join(', ') : null,
+    attachments,
     latitude: input.latitude !== null ? Number(input.latitude.toFixed(6)) : null,
     longitude: input.longitude !== null ? Number(input.longitude.toFixed(6)) : null,
     activity_time: input.activity_time,

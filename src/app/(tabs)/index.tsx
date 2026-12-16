@@ -308,9 +308,13 @@ export default function HomeTabScreen() {
                     {act.description}
                   </Text>
                 )}
-                {act.attachment_name && (
+                {((act.attachments && act.attachments.length > 0) || act.attachment_name) && (
                   <View style={styles.activityMetaRow}>
-                    <Text style={styles.activityAttach}>{act.attachment_name}</Text>
+                    <Text style={styles.activityAttach}>
+                      {act.attachments && act.attachments.length > 1
+                        ? `${act.attachments.length} attachments`
+                        : act.attachments?.[0]?.name ?? act.attachment_name}
+                    </Text>
                   </View>
                 )}
               </View>

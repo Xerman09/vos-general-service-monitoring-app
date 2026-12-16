@@ -44,7 +44,7 @@ export default function AddActivityScreen() {
   const [name, setName] = useState('');
   const [requestedBy, setRequestedBy] = useState('');
   const [description, setDescription] = useState('');
-  const [attachment, setAttachment] = useState<ActivityAttachmentDraft | null>(null);
+  const [attachments, setAttachments] = useState<ActivityAttachmentDraft[]>([]);
   const [focusedField, setFocusedField] = useState<'name' | 'requestedBy' | 'description' | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -60,17 +60,18 @@ export default function AddActivityScreen() {
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: false,
+      allowsMultipleSelection: true,
+      selectionLimit: 10,
       quality: 0.75,
     });
 
-    if (!result.canceled && result.assets[0]) {
-      const asset = result.assets[0];
-      setAttachment({
+    if (!result.canceled && result.assets.length > 0) {
+      const picked: ActivityAttachmentDraft[] = result.assets.map((asset, i) => ({
         uri: asset.uri,
-        fileName: asset.fileName ?? `activity_${Date.now()}.jpg`,
+        fileName: asset.fileName ?? `activity_${Date.now()}_${i + 1}.jpg`,
         mimeType: asset.mimeType ?? 'image/jpeg',
-      });
+      }));
+      setAttachments((prev) => [...prev, ...picked].slice(0, 10));
     }
   }
 
@@ -90,12 +91,17 @@ export default function AddActivityScreen() {
 
     if (!result.canceled && result.assets[0]) {
       const asset = result.assets[0];
-      setAttachment({
+      const captured: ActivityAttachmentDraft = {
         uri: asset.uri,
         fileName: asset.fileName ?? `activity_cam_${Date.now()}.jpg`,
         mimeType: asset.mimeType ?? 'image/jpeg',
-      });
+      };
+      setAttachments((prev) => [...prev, captured].slice(0, 10));
     }
+  }
+
+  function removeAttachment(index: number) {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
   }
 
   async function handleSubmit() {
@@ -130,7 +136,7 @@ export default function AddActivityScreen() {
         name: name.trim(),
         requested_by: requestedBy.trim(),
         description: description.trim(),
-        attachment,
+        attachments,
         latitude: lat,
         longitude: lng,
         activity_time: getCurrentTimestamp(),
@@ -144,7 +150,7 @@ export default function AddActivityScreen() {
       setName('');
       setRequestedBy('');
       setDescription('');
-      setAttachment(null);
+      setAttachments([]);
       setSuccessNote('Activity saved.');
     } finally {
       setSubmitting(false);
@@ -265,28 +271,40 @@ export default function AddActivityScreen() {
             </View>
           </View>
 
-          {/* 4. Attachment */}
+          {/* 4. Multiple Attachments */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>ATTACHMENT</Text>
-            {attachment ? (
-              <View style={styles.attachmentPreview}>
-                <Image source={{ uri: attachment.uri }} style={styles.thumb} />
-                <View style={styles.attachmentMeta}>
-                  <Text style={styles.attachmentName} numberOfLines={1}>
-                    {attachment.fileName}
-                  </Text>
-                  <Text style={styles.attachmentSub}>Photo attached</Text>
-                </View>
-                <Pressable
-                  onPress={() => setAttachment(null)}
-                  hitSlop={10}
-                  style={styles.removeBtn}
-                  accessibilityLabel="Remove attachment"
-                >
-                  <Trash2 size={16} color={colors.danger} strokeWidth={2} />
-                </Pressable>
+            <View style={styles.labelRow}>
+              <Text style={styles.label}>ATTACHMENTS</Text>
+              {attachments.length > 0 && (
+                <Text style={styles.attachCount}>{attachments.length} selected</Text>
+              )}
+            </View>
+
+            {attachments.length > 0 && (
+              <View style={styles.attachmentList}>
+                {attachments.map((item, index) => (
+                  <View key={`${item.uri}-${index}`} style={styles.attachmentPreview}>
+                    <Image source={{ uri: item.uri }} style={styles.thumb} />
+                    <View style={styles.attachmentMeta}>
+                      <Text style={styles.attachmentName} numberOfLines={1}>
+                        {item.fileName}
+                      </Text>
+                      <Text style={styles.attachmentSub}>Photo #{index + 1}</Text>
+                    </View>
+                    <Pressable
+                      onPress={() => removeAttachment(index)}
+                      hitSlop={10}
+                      style={styles.removeBtn}
+                      accessibilityLabel={`Remove ${item.fileName}`}
+                    >
+                      <Trash2 size={16} color={colors.danger} strokeWidth={2} />
+                    </Pressable>
+                  </View>
+                ))}
               </View>
-            ) : (
+            )}
+
+            {attachments.length < 10 && (
               <View style={styles.attachButtonsRow}>
                 {Platform.OS !== 'web' && (
                   <Pressable
@@ -302,7 +320,9 @@ export default function AddActivityScreen() {
                   style={({ pressed }) => [styles.attachBtn, pressed && styles.attachBtnPressed]}
                 >
                   <ImageIcon size={17} color={colors.ink} strokeWidth={2} />
-                  <Text style={styles.attachBtnText}>Choose Photo</Text>
+                  <Text style={styles.attachBtnText}>
+                    {attachments.length > 0 ? 'Add More Photos' : 'Choose Photos'}
+                  </Text>
                 </Pressable>
               </View>
             )}
@@ -410,11 +430,25 @@ const styles = StyleSheet.create({
   fieldGroup: {
     gap: 8,
   },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   label: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 1.2,
     color: colors.inkSecondary,
+  },
+  attachCount: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.accent,
+    fontVariant: ['tabular-nums'],
+  },
+  attachmentList: {
+    gap: 8,
   },
   inputShell: {
     flexDirection: 'row',
