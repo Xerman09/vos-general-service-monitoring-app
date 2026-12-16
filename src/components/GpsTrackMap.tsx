@@ -32,21 +32,21 @@ function buildMapHtml(initialPayload: string): string {
     .leaflet-control-attribution { font-size: 9px !important; background: rgba(255,255,255,0.75) !important; }
     .fit-btn {
       position: absolute;
-      bottom: 12px;
-      right: 12px;
+      bottom: 24px;
+      right: 10px;
       z-index: 1000;
-      background: #FFFFFF;
-      color: #14171A;
-      border: 1px solid #E2DFD7;
+      background: rgba(11, 31, 58, 0.94);
+      color: #F8FAFC;
+      border: 1px solid rgba(148, 179, 219, 0.35);
       border-radius: 8px;
-      padding: 6px 10px;
+      padding: 6px 11px;
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.4px;
       cursor: pointer;
-      box-shadow: 0 2px 6px rgba(20, 23, 26, 0.08);
+      box-shadow: 0 2px 8px rgba(4, 11, 22, 0.35);
     }
-    .fit-btn:active { background: #F6F5F2; }
+    .fit-btn:active { background: #132947; }
     .pulse-wrap { position: relative; width: 24px; height: 24px; }
     .pulse-ring {
       position: absolute;
@@ -93,10 +93,9 @@ function buildMapHtml(initialPayload: string): string {
   <button id="fitBtn" class="fit-btn" type="button">Fit Route</button>
   <script>
     var map = L.map('map', { zoomControl: true, attributionControl: true }).setView([14.5995, 120.9842], 15);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '&copy; OpenStreetMap &copy; CARTO'
+      attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
     var routeGroup = L.layerGroup().addTo(map);
@@ -331,16 +330,16 @@ const styles = StyleSheet.create({
   hudPill: {
     position: 'absolute',
     top: 10,
-    left: 10,
+    right: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: radius.sm,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    backgroundColor: 'rgba(11, 31, 58, 0.92)',
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
   },
   hudDot: {
     width: 7,
@@ -351,6 +350,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
-    color: colors.ink,
+    color: colors.inkOnBrand,
   },
 });
