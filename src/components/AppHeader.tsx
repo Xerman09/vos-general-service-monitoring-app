@@ -1,0 +1,120 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+
+import { useAuth } from '../context/AuthContext';
+import { colors, radius, spacing } from '../theme/tokens';
+import { getUserInitials } from '../types/user';
+import { VosLogo } from './VosLogo';
+
+interface AppHeaderProps {
+  title: string;
+  onOpenDrawer: () => void;
+}
+
+export function AppHeader({ title, onOpenDrawer }: AppHeaderProps) {
+  const { session } = useAuth();
+  const initials = session ? getUserInitials(session.user) : 'VS';
+
+  return (
+    <View style={styles.header}>
+      <View style={styles.left}>
+        <Pressable
+          onPress={onOpenDrawer}
+          hitSlop={8}
+          style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
+          accessibilityLabel="Open navigation menu"
+          accessibilityRole="button"
+        >
+          <Ionicons name="menu-outline" size={23} color={colors.ink} />
+        </Pressable>
+
+        <View style={styles.titleWrap}>
+          <VosLogo size={26} variant="mark" />
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.right}>
+        <Pressable
+          onPress={() => router.replace('/alerts')}
+          hitSlop={8}
+          style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
+          accessibilityLabel="Alerts"
+        >
+          <Ionicons name="notifications-outline" size={20} color={colors.inkSecondary} />
+        </Pressable>
+
+        <Pressable
+          onPress={() => router.replace('/profile')}
+          style={({ pressed }) => [styles.avatarBtn, pressed && { opacity: 0.85 }]}
+          accessibilityLabel="Profile"
+        >
+          <Text style={styles.avatarText}>{initials}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    height: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  left: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  titleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    color: colors.ink,
+  },
+  right: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconBtnPressed: {
+    backgroundColor: colors.surfaceSubtle,
+  },
+  avatarBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.sm,
+    backgroundColor: colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 2,
+  },
+  avatarText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.inkOnBrand,
+  },
+});
