@@ -205,57 +205,73 @@ export async function punchAttendance(params: {
   }
 }
 
-export async function recordGpsMovement(params: {
+export interface GpsBatchPoint {
   logId: number;
   latitude: number;
   longitude: number;
   capturedAt: string;
-}): Promise<{ ok: true; geotag: AttendanceGeotag } | { ok: false; message: string }> {
+}
+
+/**
+ * Sends a batch of GPS movement points in a single HTTP request.
+ */
+export async function recordGpsMovementBatch(
+  points: GpsBatchPoint[]
+): Promise<{ ok: true; geotags: AttendanceGeotag[] } | { ok: false; message: string }> {
+  if (points.length === 0) {
+    return { ok: true, geotags: [] };
+  }
+
   try {
     if (Platform.OS === 'web') {
       const res = await fetch('/api/attendance/track', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          log_id: params.logId,
-          latitude: params.latitude,
-          longitude: params.longitude,
-          captured_at: params.capturedAt,
+          points: points.map((p) => ({
+            log_id: p.logId,
+            latitude: p.latitude,
+            longitude: p.longitude,
+            captured_at: p.capturedAt,
+          })),
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
         return { ok: false, message: data?.message ?? `HTTP ${res.status}` };
       }
-      return { ok: true, geotag: data.geotag };
+      return { ok: true, geotags: Array.isArray(data.geotags) ? data.geotags : [] };
     }
 
     const base = getDirectusBase();
+    const payload = points.map((p) => ({
+      log_id: p.logId,
+      kind: 'TIME_IN' as const,
+      captured_at: p.capturedAt,
+      latitude: Number(p.latitude.toFixed(6)),
+      longitude: Number(p.longitude.toFixed(6)),
+      position: {
+        type: 'Point' as const,
+        coordinates: [Number(p.longitude.toFixed(6)), Number(p.latitude.toFixed(6))],
+      },
+    }));
+
     const res = await fetch(`${base}/items/attendance_log_geotag`, {
       method: 'POST',
       headers: getDirectusHeaders(),
-      body: JSON.stringify({
-        log_id: params.logId,
-        kind: 'TIME_IN',
-        captured_at: params.capturedAt,
-        latitude: params.latitude,
-        longitude: params.longitude,
-        position: {
-          type: 'Point',
-          coordinates: [params.longitude, params.latitude],
-        },
-      }),
+      body: JSON.stringify(payload.length === 1 ? payload[0] : payload),
     });
 
     if (!res.ok) {
       return { ok: false, message: `HTTP ${res.status}` };
     }
-    const geotag = ((await res.json()) as { data: AttendanceGeotag }).data;
-    return { ok: true, geotag };
+    const json = (await res.json()) as { data: AttendanceGeotag | AttendanceGeotag[] };
+    const geotags = Array.isArray(json.data) ? json.data : [json.data];
+    return { ok: true, geotags };
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : 'Failed to sync GPS movement.',
+      message: error instanceof Error ? error.message : 'Failed to sync GPS batch.',
     };
   }
 }

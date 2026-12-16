@@ -11,7 +11,8 @@ import React, {
 import {
   fetchTodayAttendance,
   punchAttendance,
-  recordGpsMovement,
+  recordGpsMovementBatch,
+  type GpsBatchPoint,
 } from '../services/attendanceService';
 import {
   requireActiveGpsFix,
@@ -30,8 +31,17 @@ import {
 } from '../types/attendance';
 import { useAuth } from './AuthContext';
 
-const MIN_MOVEMENT_METERS = 5;
-const MIN_SYNC_INTERVAL_MS = 10000;
+// Optimization tuning constants
+const MIN_MOVEMENT_METERS = 10;
+const MAX_ACCEPTED_ACCURACY_METERS = 35; // Reject indoor Wi-Fi/cell drift spikes
+const MAX_REALISTIC_SPEED_MPS = 55; // ~200 km/h cap to discard GPS teleport glitches
+const MIN_POINT_INTERVAL_MS = 5000;
+const BATCH_FLUSH_SIZE = 5;
+const BATCH_FLUSH_INTERVAL_MS = 30000; // Flush queued points every 30s
+
+interface QueuedPoint extends GpsBatchPoint {
+  tempId: string;
+}
 
 interface AttendanceContextValue {
   todayLog: AttendanceLog | null;
@@ -45,6 +55,7 @@ interface AttendanceContextValue {
   currentCoords: GpsCoordinate | null;
   movementTrail: MovementPoint[];
   totalDistanceMeters: number;
+  pendingSyncCount: number;
   refreshToday: () => Promise<void>;
   timeIn: () => Promise<boolean>;
   timeOut: () => Promise<boolean>;
@@ -102,18 +113,68 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   const [actionError, setActionError] = useState<string | null>(null);
   const [currentCoords, setCurrentCoords] = useState<GpsCoordinate | null>(null);
   const [movementTrail, setMovementTrail] = useState<MovementPoint[]>([]);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
 
   const watcherRef = useRef<WatchHandle | null>(null);
+  const flushTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pendingQueueRef = useRef<QueuedPoint[]>([]);
+  const isFlushingRef = useRef(false);
   const lastTrackedRef = useRef<{ lat: number; lng: number; time: number } | null>(null);
-  const activeLogIdRef = useRef<number | null>(null);
 
   const isTimedIn = Boolean(todayLog?.time_in && !todayLog?.time_out);
   const isCompletedToday = Boolean(todayLog?.time_in && todayLog?.time_out);
+
+  const flushPendingQueue = useCallback(async () => {
+    if (isFlushingRef.current || pendingQueueRef.current.length === 0) {
+      return;
+    }
+
+    isFlushingRef.current = true;
+    const batch = [...pendingQueueRef.current];
+
+    try {
+      const res = await recordGpsMovementBatch(
+        batch.map(({ logId, latitude, longitude, capturedAt }) => ({
+          logId,
+          latitude,
+          longitude,
+          capturedAt,
+        }))
+      );
+
+      if (res.ok) {
+        const flushedIds = new Set(batch.map((b) => b.tempId));
+        pendingQueueRef.current = pendingQueueRef.current.filter(
+          (item) => !flushedIds.has(item.tempId)
+        );
+        setPendingSyncCount(pendingQueueRef.current.length);
+
+        setMovementTrail((old) =>
+          old.map((point) => {
+            const batchIdx = batch.findIndex((b) => b.tempId === point.id);
+            if (batchIdx === -1) return point;
+            const saved = res.geotags[batchIdx];
+            return {
+              ...point,
+              geotagId: saved?.geotag_id ?? point.geotagId,
+              synced: true,
+            };
+          })
+        );
+      }
+    } finally {
+      isFlushingRef.current = false;
+    }
+  }, []);
 
   const stopTracking = useCallback(() => {
     if (watcherRef.current) {
       watcherRef.current.stop();
       watcherRef.current = null;
+    }
+    if (flushTimerRef.current) {
+      clearInterval(flushTimerRef.current);
+      flushTimerRef.current = null;
     }
     setGpsActive(false);
   }, []);
@@ -150,10 +211,11 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     }
   }, [session]);
 
-  // Load today's attendance whenever the user signs in / changes
   useEffect(() => {
     if (!session) {
       stopTracking();
+      pendingQueueRef.current = [];
+      setPendingSyncCount(0);
       setTodayLog(null);
       setMovementTrail([]);
       setCurrentCoords(null);
@@ -167,64 +229,88 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   const startTrackingForLog = useCallback(
     async (logId: number) => {
       stopTracking();
-      activeLogIdRef.current = logId;
       setGpsWarning(null);
 
+      // Periodic 30-second batch flush (also retries any offline-queued points)
+      flushTimerRef.current = setInterval(() => {
+        flushPendingQueue();
+      }, BATCH_FLUSH_INTERVAL_MS);
+
       const handle = await startGpsWatcher(
-        async (coords) => {
+        (coords) => {
           setCurrentCoords(coords);
           setGpsActive(true);
           setGpsWarning(null);
 
+          // 1. Reject noisy low-accuracy readings (indoor Wi-Fi / cell tower bounce)
+          if (coords.accuracy !== null && coords.accuracy > MAX_ACCEPTED_ACCURACY_METERS) {
+            return;
+          }
+
           const prev = lastTrackedRef.current;
           const now = Date.now();
+          const elapsedMs = prev ? now - prev.time : MIN_POINT_INTERVAL_MS + 1;
+          if (elapsedMs < MIN_POINT_INTERVAL_MS) {
+            return;
+          }
+
           const dist = prev
             ? haversineMeters(prev.lat, prev.lng, coords.latitude, coords.longitude)
             : MIN_MOVEMENT_METERS + 1;
-          const elapsed = prev ? now - prev.time : MIN_SYNC_INTERVAL_MS + 1;
 
-          // Record every movement >= 5 meters (or after interval if moved)
-          if (dist >= MIN_MOVEMENT_METERS && elapsed >= 4000) {
-            lastTrackedRef.current = {
-              lat: coords.latitude,
-              lng: coords.longitude,
-              time: now,
-            };
+          // 2. Adaptive movement threshold (scales with GPS accuracy to prevent stationary drift)
+          const adaptiveThreshold = Math.max(
+            MIN_MOVEMENT_METERS,
+            Math.min((coords.accuracy ?? MIN_MOVEMENT_METERS) * 0.75, 25)
+          );
+          if (dist < adaptiveThreshold) {
+            return;
+          }
 
-            const capturedAt = getLocalDateTimeString(new Date(coords.timestamp));
-            const tempId = `move-${now}`;
+          // 3. Reject impossible GPS teleport spikes
+          if (prev && elapsedMs > 0) {
+            const impliedSpeedMps = dist / (elapsedMs / 1000);
+            if (impliedSpeedMps > MAX_REALISTIC_SPEED_MPS) {
+              return;
+            }
+          }
 
-            setMovementTrail((old) => [
-              ...old,
-              {
-                id: tempId,
-                logId,
-                kind: 'MOVE',
-                latitude: coords.latitude,
-                longitude: coords.longitude,
-                accuracy: coords.accuracy,
-                capturedAt,
-                distanceFromPrevMeters: Math.round(prev ? dist : 0),
-                synced: false,
-              },
-            ]);
+          lastTrackedRef.current = {
+            lat: coords.latitude,
+            lng: coords.longitude,
+            time: now,
+          };
 
-            const syncRes = await recordGpsMovement({
+          const capturedAt = getLocalDateTimeString(new Date(coords.timestamp));
+          const tempId = `move-${now}`;
+
+          setMovementTrail((old) => [
+            ...old,
+            {
+              id: tempId,
               logId,
+              kind: 'MOVE',
               latitude: coords.latitude,
               longitude: coords.longitude,
+              accuracy: coords.accuracy,
               capturedAt,
-            });
+              distanceFromPrevMeters: Math.round(prev ? dist : 0),
+              synced: false,
+            },
+          ]);
 
-            if (syncRes.ok) {
-              setMovementTrail((old) =>
-                old.map((p) =>
-                  p.id === tempId
-                    ? { ...p, geotagId: syncRes.geotag.geotag_id, synced: true }
-                    : p
-                )
-              );
-            }
+          pendingQueueRef.current.push({
+            tempId,
+            logId,
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+            capturedAt,
+          });
+          setPendingSyncCount(pendingQueueRef.current.length);
+
+          // 4. Flush immediately once batch size threshold is reached
+          if (pendingQueueRef.current.length >= BATCH_FLUSH_SIZE) {
+            flushPendingQueue();
           }
         },
         (_reason, message) => {
@@ -238,10 +324,9 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
         setGpsActive(true);
       }
     },
-    [stopTracking]
+    [stopTracking, flushPendingQueue]
   );
 
-  // Automatically enforce always-on GPS tracking whenever timed in
   useEffect(() => {
     if (isTimedIn && todayLog?.log_id) {
       startTrackingForLog(todayLog.log_id);
@@ -260,7 +345,6 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     setIsPunching(true);
 
     try {
-      // Mandatory GPS check before Time In
       const gpsCheck = await requireActiveGpsFix();
       if (!gpsCheck.ok) {
         setGpsWarning(gpsCheck.message);
@@ -322,10 +406,11 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     setIsPunching(true);
 
     try {
+      // Flush any buffered GPS movement points before closing the shift
+      await flushPendingQueue();
+
       const gpsCheck = await requireActiveGpsFix();
-      const coords = gpsCheck.ok
-        ? gpsCheck.coords
-        : currentCoords;
+      const coords = gpsCheck.ok ? gpsCheck.coords : currentCoords;
 
       if (!coords) {
         setGpsWarning(
@@ -385,7 +470,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     } finally {
       setIsPunching(false);
     }
-  }, [session, todayLog, isPunching, currentCoords, stopTracking]);
+  }, [session, todayLog, isPunching, currentCoords, stopTracking, flushPendingQueue]);
 
   const retryGps = useCallback(async () => {
     setGpsWarning(null);
@@ -418,6 +503,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       currentCoords,
       movementTrail,
       totalDistanceMeters,
+      pendingSyncCount,
       refreshToday,
       timeIn,
       timeOut,
@@ -435,6 +521,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       currentCoords,
       movementTrail,
       totalDistanceMeters,
+      pendingSyncCount,
       refreshToday,
       timeIn,
       timeOut,

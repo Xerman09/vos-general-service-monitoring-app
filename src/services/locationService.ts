@@ -166,9 +166,9 @@ export async function startGpsWatcher(
 
   const sub = await Location.watchPositionAsync(
     {
-      accuracy: Location.Accuracy.BestForNavigation,
-      distanceInterval: 5, // trigger every 5 meters moved
-      timeInterval: 10000, // or every 10 seconds
+      accuracy: Location.Accuracy.High,
+      distanceInterval: 10, // battery-smart: wake every 10 meters moved
+      timeInterval: 15000, // or at most every 15 seconds
     },
     (pos) => {
       onUpdate({

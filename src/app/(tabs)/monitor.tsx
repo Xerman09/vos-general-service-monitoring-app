@@ -7,8 +7,14 @@ import { colors, radius, spacing } from '../../theme/tokens';
 import { formatTimeDisplay } from '../../types/attendance';
 
 export default function MonitorTabScreen() {
-  const { isTimedIn, gpsActive, currentCoords, movementTrail, totalDistanceMeters } =
-    useAttendance();
+  const {
+    isTimedIn,
+    gpsActive,
+    currentCoords,
+    movementTrail,
+    totalDistanceMeters,
+    pendingSyncCount,
+  } = useAttendance();
 
   const reversedTrail = [...movementTrail].reverse();
 
@@ -36,7 +42,10 @@ export default function MonitorTabScreen() {
                   {isTimedIn && gpsActive ? 'Tracking Movements Live' : 'Recorded Movement Trail'}
                 </Text>
               </View>
-              <Text style={styles.summaryCount}>{movementTrail.length} pts</Text>
+              <Text style={styles.summaryCount}>
+                {movementTrail.length} pts
+                {pendingSyncCount > 0 ? ` · ${pendingSyncCount} queued` : ''}
+              </Text>
             </View>
 
             <View style={styles.metricsRow}>
@@ -92,7 +101,7 @@ export default function MonitorTabScreen() {
                       ? `+${point.distanceFromPrevMeters} m moved`
                       : 'Anchor point'}
                     {'  ·  '}
-                    {point.synced ? 'Synced' : 'Syncing...'}
+                    {point.synced ? 'Synced' : 'Queued for batch sync'}
                   </Text>
                 </View>
               </View>
