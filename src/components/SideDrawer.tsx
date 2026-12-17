@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Modal,
   Pressable,
@@ -13,6 +14,7 @@ import {
   LogOut,
   MapPin,
   PlusCircle,
+  RefreshCw,
   User,
   X,
   type LucideIcon,
@@ -21,6 +23,7 @@ import { router, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '../context/AuthContext';
+import { useOffline } from '../context/OfflineContext';
 import { colors, radius, spacing } from '../theme/tokens';
 import { getUserFullName, getUserInitials } from '../types/user';
 import { VosLogo } from './VosLogo';
@@ -48,6 +51,7 @@ const DRAWER_WIDTH = 296;
 
 export function SideDrawer({ visible, onClose }: SideDrawerProps) {
   const { session, signOut } = useAuth();
+  const { isSyncing, pendingCount, forceSync } = useOffline();
   const pathname = usePathname();
   const translateX = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
@@ -170,6 +174,29 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
 
             {/* Bottom Footer */}
             <View style={styles.footer}>
+              <Pressable
+                onPress={forceSync}
+                disabled={isSyncing}
+                style={({ pressed }) => [
+                  styles.forceSyncBtn,
+                  pressed && !isSyncing && { opacity: 0.85 },
+                  isSyncing && { opacity: 0.7 },
+                ]}
+              >
+                {isSyncing ? (
+                  <ActivityIndicator size="small" color={colors.ink} />
+                ) : (
+                  <RefreshCw size={16} color={colors.ink} strokeWidth={2} />
+                )}
+                <Text style={styles.forceSyncText}>
+                  {isSyncing
+                    ? 'Syncing...'
+                    : pendingCount > 0
+                      ? `Force Sync (${pendingCount})`
+                      : 'Force Sync'}
+                </Text>
+              </Pressable>
+
               <Pressable
                 onPress={handleSignOut}
                 style={({ pressed }) => [styles.signOutBtn, pressed && styles.signOutBtnPressed]}
@@ -327,6 +354,23 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderTopWidth: 1,
     borderTopColor: colors.brandBorder,
+    gap: 10,
+  },
+  forceSyncBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.brandElevated,
+  },
+  forceSyncText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.ink,
   },
   signOutBtn: {
     flexDirection: 'row',

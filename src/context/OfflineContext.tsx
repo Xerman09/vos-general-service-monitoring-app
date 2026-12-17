@@ -50,6 +50,7 @@ interface OfflineContextValue {
   lastSyncedAt: number | null;
   syncVersion: number;
   triggerSync: () => Promise<void>;
+  forceSync: () => Promise<void>;
   refreshPendingCount: () => Promise<void>;
 }
 
@@ -81,6 +82,36 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
         setSyncVersion((v) => v + 1);
       }
       if (result.hadErrors) {
+        setIsServerReachable(false);
+        wasServerReachableRef.current = false;
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  }, []);
+
+  /**
+   * Manual Force Sync: unconditionally re-probes the VOS server, attempts to flush
+   * every queued item immediately, and triggers a fresh reload of Attendance, Tasks, and SOS.
+   */
+  const forceSync = useCallback(async () => {
+    setIsSyncing(true);
+    try {
+      const reachable = await pingVosServer();
+      wasServerReachableRef.current = reachable;
+      setIsServerReachable(reachable);
+      if (reachable) {
+        setIsOnline(true);
+        isOnlineRef.current = true;
+      }
+
+      const result = await runOfflineSync();
+      setPendingCount(result.remainingCount);
+      if (result.syncedCount > 0 || reachable) {
+        setLastSyncedAt(Date.now());
+        setSyncVersion((v) => v + 1);
+      }
+      if (result.hadErrors && !reachable) {
         setIsServerReachable(false);
         wasServerReachableRef.current = false;
       }
@@ -192,6 +223,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
       lastSyncedAt,
       syncVersion,
       triggerSync,
+      forceSync,
       refreshPendingCount,
     }),
     [
@@ -202,6 +234,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
       lastSyncedAt,
       syncVersion,
       triggerSync,
+      forceSync,
       refreshPendingCount,
     ]
   );

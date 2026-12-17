@@ -59,7 +59,7 @@ function getScreenTitle(pathname: string): string {
 
 export default function TabsLayout() {
   const { session, isHydrating } = useAuth();
-  const { isOnline, isServerReachable, isSyncing, pendingCount, triggerSync } = useOffline();
+  const { isOnline, isServerReachable, isSyncing, pendingCount, forceSync } = useOffline();
   const { isTimedIn, gpsWarning, retryGps } = useAttendance();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
@@ -114,9 +114,9 @@ export default function TabsLayout() {
                     ? `Connected · Auto-syncing ${pendingCount} item${pendingCount === 1 ? '' : 's'}...`
                     : `Connected · ${pendingCount} item${pendingCount === 1 ? '' : 's'} queued`}
             </Text>
-            {isOnline && isServerReachable && pendingCount > 0 && !isSyncing && (
-              <Pressable onPress={triggerSync} style={styles.syncNowBtn}>
-                <Text style={styles.syncNowText}>Sync</Text>
+            {!isSyncing && (
+              <Pressable onPress={forceSync} style={styles.syncNowBtn}>
+                <Text style={styles.syncNowText}>Force Sync</Text>
               </Pressable>
             )}
           </View>
