@@ -56,6 +56,8 @@ export interface GpsCoordinate {
   timestamp: number;
 }
 
+export type MovementMode = 'STATIONARY' | 'WALKING' | 'VEHICLE';
+
 export interface MovementPoint {
   id: string;
   geotagId?: number;
@@ -64,9 +66,23 @@ export interface MovementPoint {
   latitude: number;
   longitude: number;
   accuracy: number | null;
+  speedKmh?: number | null;
+  mode?: MovementMode;
   capturedAt: string;
   distanceFromPrevMeters: number;
   synced: boolean;
+}
+
+/**
+ * Classifies movement mode from speed in km/h.
+ * - < 1.8 km/h: STATIONARY
+ * - 1.8 to 12.5 km/h: WALKING
+ * - >= 12.6 km/h: VEHICLE (e-car, motorcycle, van, car)
+ */
+export function classifyMovementMode(speedKmh: number): MovementMode {
+  if (speedKmh >= 12.6) return 'VEHICLE';
+  if (speedKmh >= 1.8) return 'WALKING';
+  return 'STATIONARY';
 }
 
 export interface TrackingGapEvent {

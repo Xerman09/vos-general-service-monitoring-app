@@ -15,6 +15,8 @@ interface SerializedPoint {
   lat: number;
   lng: number;
   kind: MovementPoint['kind'];
+  mode: string;
+  speedKmh: number;
   time: string;
 }
 
@@ -118,34 +120,39 @@ function buildMapHtml(initialPayload: string): string {
 
       if (latLngs.length === 0) return;
 
-      // E-car style cased polyline route track
+      // Strava-style color-coded cased polyline segments (Vehicle = Amber, Walking = Royal Blue)
       if (latLngs.length >= 2) {
         L.polyline(latLngs, {
           color: '#FFFFFF',
-          weight: 8,
+          weight: 8.5,
           opacity: 0.92,
           lineJoin: 'round',
           lineCap: 'round'
         }).addTo(routeGroup);
 
-        L.polyline(latLngs, {
-          color: '#0B1F3A',
-          weight: 4.5,
-          opacity: 1,
-          lineJoin: 'round',
-          lineCap: 'round'
-        }).addTo(routeGroup);
+        for (var s = 1; s < latLngs.length; s++) {
+          var segPt = pts[s] || pts[pts.length - 1];
+          var isVeh = segPt && segPt.mode === 'VEHICLE';
+          L.polyline([latLngs[s - 1], latLngs[s]], {
+            color: isVeh ? '#F59E0B' : '#2563EB',
+            weight: 4.8,
+            opacity: 1,
+            lineJoin: 'round',
+            lineCap: 'round'
+          }).addTo(routeGroup);
+        }
       }
 
       // Subtle breadcrumb waypoints along the route
       for (var i = 1; i < pts.length - 1; i++) {
+        var wpVeh = pts[i].mode === 'VEHICLE';
         L.circleMarker([pts[i].lat, pts[i].lng], {
           radius: 3.5,
-          color: '#0B1F3A',
+          color: wpVeh ? '#D97706' : '#1D4ED8',
           weight: 1.5,
           fillColor: '#FFFFFF',
           fillOpacity: 1
-        }).bindPopup('<b>Movement</b><br/>' + pts[i].time + '<br/>' + pts[i].lat.toFixed(6) + ', ' + pts[i].lng.toFixed(6))
+        }).bindPopup('<b>' + (wpVeh ? 'In Vehicle' : 'Walking') + ' (' + (pts[i].speedKmh || 0) + ' km/h)</b><br/>' + pts[i].time)
           .addTo(routeGroup);
       }
 
@@ -235,6 +242,8 @@ export function GpsTrackMap({
       lat: p.latitude,
       lng: p.longitude,
       kind: p.kind,
+      mode: p.mode ?? 'WALKING',
+      speedKmh: p.speedKmh ?? 0,
       time: p.capturedAt.replace('T', ' '),
     }));
     return {
@@ -299,15 +308,27 @@ export function GpsTrackMap({
         />
       ) : null}
 
-      {/* Top-Left Minimal Map Legend Pill */}
+      {/* Top-Right Minimal Map HUD Pill */}
       <View style={styles.hudPill} pointerEvents="none">
         <View
           style={[
             styles.hudDot,
-            { backgroundColor: isLive ? colors.accent : colors.brand },
+            { backgroundColor: isLive ? colors.accent : colors.brandMuted },
           ]}
         />
         <Text style={styles.hudText}>{isLive ? 'LIVE ROUTE TRACK' : 'SHIFT ROUTE'}</Text>
+      </View>
+
+      {/* Bottom-Left Strava Mode Legend */}
+      <View style={styles.legendPill} pointerEvents="none">
+        <View style={styles.legendItem}>
+          <View style={[styles.legendLine, { backgroundColor: '#2563EB' }]} />
+          <Text style={styles.legendText}>Walk</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendLine, { backgroundColor: '#F59E0B' }]} />
+          <Text style={styles.legendText}>Vehicle</Text>
+        </View>
       </View>
     </View>
   );
@@ -350,6 +371,35 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
+    color: colors.inkOnBrand,
+  },
+  legendPill: {
+    position: 'absolute',
+    bottom: 24,
+    left: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: radius.sm,
+    backgroundColor: 'rgba(11, 31, 58, 0.9)',
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  legendLine: {
+    width: 12,
+    height: 3,
+    borderRadius: 2,
+  },
+  legendText: {
+    fontSize: 10,
+    fontWeight: '700',
     color: colors.inkOnBrand,
   },
 });

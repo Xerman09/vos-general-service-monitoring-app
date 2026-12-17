@@ -10,6 +10,7 @@ import {
 } from '../services/offlineStore';
 import { runOfflineSync } from '../services/syncEngine';
 import {
+  classifyMovementMode,
   getLocalDateTimeString,
   haversineMeters,
   type MovementPoint,
@@ -19,10 +20,10 @@ import {
 export const BACKGROUND_GPS_TASK = 'VOS_BACKGROUND_GPS_TRACKING';
 const ACTIVE_SHIFT_META_KEY = 'vos_active_shift_meta_v1';
 
-const MIN_MOVEMENT_METERS = 10;
-const MAX_ACCEPTED_ACCURACY_METERS = 35;
+const MIN_MOVEMENT_METERS = 8;
+const MAX_ACCEPTED_ACCURACY_METERS = 40;
 const MAX_REALISTIC_SPEED_MPS = 55;
-const MIN_POINT_INTERVAL_MS = 5000;
+const MIN_POINT_INTERVAL_MS = 2000;
 export const GAP_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes without heartbeat => shutdown/offline gap
 
 export interface ActiveShiftMeta {
@@ -152,7 +153,7 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(BACKGROUND_GPS_TASK)) {
         continue;
       }
 
-      const { latitude, longitude, accuracy } = loc.coords;
+      const { latitude, longitude, accuracy, speed } = loc.coords;
       if (Math.abs(latitude) < 0.0001 && Math.abs(longitude) < 0.0001) {
         continue;
       }
@@ -175,18 +176,22 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(BACKGROUND_GPS_TASK)) {
 
       const adaptiveThreshold = Math.max(
         MIN_MOVEMENT_METERS,
-        Math.min((accuracy ?? MIN_MOVEMENT_METERS) * 0.75, 25)
+        Math.min((accuracy ?? MIN_MOVEMENT_METERS) * 0.7, 22)
       );
       if (dist < adaptiveThreshold) {
         continue;
       }
 
-      if (lastTime && elapsedMs > 0) {
-        const speedMps = dist / (elapsedMs / 1000);
-        if (speedMps > MAX_REALISTIC_SPEED_MPS) {
-          continue;
-        }
+      const impliedSpeedMps =
+        lastTime && elapsedMs > 0 ? dist / (elapsedMs / 1000) : 0;
+      if (impliedSpeedMps > MAX_REALISTIC_SPEED_MPS) {
+        continue;
       }
+
+      const resolvedSpeedMps =
+        typeof speed === 'number' && speed >= 0 ? speed : impliedSpeedMps;
+      const speedKmh = Math.round(resolvedSpeedMps * 3.6 * 10) / 10;
+      const mode = classifyMovementMode(speedKmh);
 
       const capturedAt = getLocalDateTimeString(new Date(timestamp));
       const tempId = `bg-${timestamp}-${Math.random().toString(36).slice(2, 6)}`;
@@ -198,6 +203,8 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(BACKGROUND_GPS_TASK)) {
         latitude,
         longitude,
         accuracy: accuracy ?? null,
+        speedKmh,
+        mode,
         capturedAt,
         distanceFromPrevMeters: Math.round(lastLat !== null ? dist : 0),
         synced: false,
@@ -277,10 +284,10 @@ export async function startBackgroundGpsService(meta: ActiveShiftMeta): Promise<
 
   await Location.startLocationUpdatesAsync(BACKGROUND_GPS_TASK, {
     accuracy: Location.Accuracy.High,
-    distanceInterval: 10,
-    timeInterval: 15000,
-    deferredUpdatesInterval: 30000,
-    deferredUpdatesDistance: 10,
+    distanceInterval: 8,
+    timeInterval: 5000,
+    deferredUpdatesInterval: 20000,
+    deferredUpdatesDistance: 8,
     showsBackgroundLocationIndicator: true,
     pausesUpdatesAutomatically: false,
     foregroundService: {

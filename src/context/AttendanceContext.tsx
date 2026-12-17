@@ -35,6 +35,7 @@ import {
   saveCachedAttendanceHistory,
 } from '../services/offlineStore';
 import {
+  classifyMovementMode,
   extractLatLng,
   getLocalDateString,
   getLocalDateTimeString,
@@ -42,18 +43,19 @@ import {
   type AttendanceGeotag,
   type AttendanceLog,
   type GpsCoordinate,
+  type MovementMode,
   type MovementPoint,
   type TrackingGapEvent,
 } from '../types/attendance';
 import { useAuth } from './AuthContext';
 import { useOffline } from './OfflineContext';
 
-// Optimization tuning constants
-const MIN_MOVEMENT_METERS = 10;
-const MAX_ACCEPTED_ACCURACY_METERS = 35;
-const MAX_REALISTIC_SPEED_MPS = 55;
-const MIN_POINT_INTERVAL_MS = 5000;
-const BATCH_FLUSH_SIZE = 5;
+// Optimization tuning constants (Strava-style vehicle + walking support)
+const MIN_MOVEMENT_METERS = 8;
+const MAX_ACCEPTED_ACCURACY_METERS = 40;
+const MAX_REALISTIC_SPEED_MPS = 55; // ~200 km/h cap
+const MIN_POINT_INTERVAL_MS = 2000; // 2s cadence for smooth vehicle cornering
+const BATCH_FLUSH_SIZE = 6;
 const BATCH_FLUSH_INTERVAL_MS = 30000;
 const HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000; // 2-minute local heartbeat while timed in
 
@@ -72,6 +74,11 @@ interface AttendanceContextValue {
   gpsWarning: string | null;
   actionError: string | null;
   currentCoords: GpsCoordinate | null;
+  currentSpeedKmh: number;
+  currentMode: MovementMode;
+  maxSpeedKmh: number;
+  vehicleDistanceMeters: number;
+  walkingDistanceMeters: number;
   movementTrail: MovementPoint[];
   trackingGaps: TrackingGapEvent[];
   totalDistanceMeters: number;
@@ -86,15 +93,23 @@ const AttendanceContext = createContext<AttendanceContextValue | null>(null);
 
 function buildTrailFromGeotags(geotags: AttendanceGeotag[]): MovementPoint[] {
   const points: MovementPoint[] = [];
-  let prev: { latitude: number; longitude: number } | null = null;
+  let prev: { latitude: number; longitude: number; timeMs: number } | null = null;
 
   geotags.forEach((tag, index) => {
     const coords = extractLatLng(tag);
     if (!coords) return;
 
+    const timeMs = new Date(tag.captured_at.replace(' ', 'T')).getTime();
     const dist = prev
       ? haversineMeters(prev.latitude, prev.longitude, coords.latitude, coords.longitude)
       : 0;
+    const elapsedSec =
+      prev && !Number.isNaN(timeMs) && !Number.isNaN(prev.timeMs) && timeMs > prev.timeMs
+        ? (timeMs - prev.timeMs) / 1000
+        : 0;
+    const speedKmh =
+      elapsedSec > 0 ? Math.min(200, Math.round((dist / elapsedSec) * 3.6 * 10) / 10) : 0;
+    const mode = classifyMovementMode(speedKmh);
 
     let kind: MovementPoint['kind'] = 'MOVE';
     if (tag.kind === 'TIME_OUT') {
@@ -111,12 +126,14 @@ function buildTrailFromGeotags(geotags: AttendanceGeotag[]): MovementPoint[] {
       latitude: coords.latitude,
       longitude: coords.longitude,
       accuracy: null,
+      speedKmh,
+      mode,
       capturedAt: tag.captured_at,
       distanceFromPrevMeters: Math.round(dist),
       synced: true,
     });
 
-    prev = coords;
+    prev = { ...coords, timeMs };
   });
 
   return points;
@@ -436,18 +453,24 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
 
           const adaptiveThreshold = Math.max(
             MIN_MOVEMENT_METERS,
-            Math.min((coords.accuracy ?? MIN_MOVEMENT_METERS) * 0.75, 25)
+            Math.min((coords.accuracy ?? MIN_MOVEMENT_METERS) * 0.7, 22)
           );
           if (dist < adaptiveThreshold) {
             return;
           }
 
-          if (prev && elapsedMs > 0) {
-            const impliedSpeedMps = dist / (elapsedMs / 1000);
-            if (impliedSpeedMps > MAX_REALISTIC_SPEED_MPS) {
-              return;
-            }
+          const impliedSpeedMps =
+            prev && elapsedMs > 0 ? dist / (elapsedMs / 1000) : 0;
+          if (impliedSpeedMps > MAX_REALISTIC_SPEED_MPS) {
+            return;
           }
+
+          const resolvedSpeedMps =
+            typeof coords.speed === 'number' && coords.speed >= 0
+              ? coords.speed
+              : impliedSpeedMps;
+          const speedKmh = Math.round(resolvedSpeedMps * 3.6 * 10) / 10;
+          const mode = classifyMovementMode(speedKmh);
 
           lastTrackedRef.current = {
             lat: coords.latitude,
@@ -467,6 +490,8 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
               latitude: coords.latitude,
               longitude: coords.longitude,
               accuracy: coords.accuracy,
+              speedKmh,
+              mode,
               capturedAt,
               distanceFromPrevMeters: Math.round(prev ? dist : 0),
               synced: false,
@@ -776,10 +801,45 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     }
   }, [isTimedIn, todayLog?.log_id, startTrackingForLog]);
 
-  const totalDistanceMeters = useMemo(
-    () => movementTrail.reduce((sum, p) => sum + p.distanceFromPrevMeters, 0),
-    [movementTrail]
-  );
+  const { totalDistanceMeters, vehicleDistanceMeters, walkingDistanceMeters, maxSpeedKmh } =
+    useMemo(() => {
+      let total = 0;
+      let vehicle = 0;
+      let walking = 0;
+      let maxSpd = 0;
+
+      for (const p of movementTrail) {
+        total += p.distanceFromPrevMeters;
+        const spd = p.speedKmh ?? 0;
+        if (spd > maxSpd) maxSpd = spd;
+        if (p.mode === 'VEHICLE') {
+          vehicle += p.distanceFromPrevMeters;
+        } else {
+          walking += p.distanceFromPrevMeters;
+        }
+      }
+
+      return {
+        totalDistanceMeters: total,
+        vehicleDistanceMeters: vehicle,
+        walkingDistanceMeters: walking,
+        maxSpeedKmh: Math.round(maxSpd * 10) / 10,
+      };
+    }, [movementTrail]);
+
+  const currentSpeedKmh = useMemo(() => {
+    if (!isTimedIn) return 0;
+    if (currentCoords && typeof currentCoords.speed === 'number' && currentCoords.speed >= 0) {
+      return Math.round(currentCoords.speed * 3.6 * 10) / 10;
+    }
+    const latest = movementTrail[movementTrail.length - 1];
+    return latest?.speedKmh ?? 0;
+  }, [isTimedIn, currentCoords, movementTrail]);
+
+  const currentMode = useMemo<MovementMode>(() => {
+    if (!isTimedIn) return 'STATIONARY';
+    return classifyMovementMode(currentSpeedKmh);
+  }, [isTimedIn, currentSpeedKmh]);
 
   // Merge today's live/offline log cleanly at the top of attendanceHistory
   const attendanceHistory = useMemo(() => {
@@ -800,6 +860,11 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       gpsWarning,
       actionError,
       currentCoords,
+      currentSpeedKmh,
+      currentMode,
+      maxSpeedKmh,
+      vehicleDistanceMeters,
+      walkingDistanceMeters,
       movementTrail,
       trackingGaps,
       totalDistanceMeters,
@@ -820,6 +885,11 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       gpsWarning,
       actionError,
       currentCoords,
+      currentSpeedKmh,
+      currentMode,
+      maxSpeedKmh,
+      vehicleDistanceMeters,
+      walkingDistanceMeters,
       movementTrail,
       trackingGaps,
       totalDistanceMeters,
