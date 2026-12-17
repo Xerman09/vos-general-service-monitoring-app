@@ -6,6 +6,7 @@ import type {
   ActivityAttachmentDraft,
   CreateActivityInput,
   ServiceActivity,
+  UpdateActivityStatusInput,
 } from '../types/activity';
 import {
   enqueueSyncItem,
@@ -91,6 +92,9 @@ export async function createActivityRemote(
     name: input.name.trim(),
     requested_by: input.requested_by.trim(),
     description: input.description.trim(),
+    status: input.status,
+    scheduled_for: input.scheduled_for,
+    completed_at: input.completed_at,
     attachment_id: primary?.id ?? null,
     attachment_name:
       uploadedAttachments.length > 0
@@ -285,6 +289,9 @@ function buildLocalActivity(input: CreateActivityInput): ServiceActivity {
     name: input.name.trim(),
     requested_by: input.requested_by.trim(),
     description: input.description.trim(),
+    status: input.status,
+    scheduled_for: input.scheduled_for,
+    completed_at: input.completed_at,
     attachment_id: null,
     attachment_uri: primary?.uri ?? null,
     attachment_name:
@@ -296,4 +303,175 @@ function buildLocalActivity(input: CreateActivityInput): ServiceActivity {
     created_at: new Date().toISOString(),
     synced: false,
   };
+}
+
+export async function updateActivityStatusRemote(
+  input: UpdateActivityStatusInput
+): Promise<
+  | { ok: true; item: Partial<ServiceActivity> }
+  | { ok: false; tableMissing?: boolean; message: string }
+> {
+  const uploadedNew: ActivityAttachment[] = await Promise.all(
+    input.newAttachments.map(async (draft) => {
+      const uploaded = await uploadAttachment(draft);
+      return {
+        id: uploaded.fileId,
+        uri: uploaded.fileUrl ?? draft.uri,
+        name: draft.fileName,
+      };
+    })
+  );
+
+  // If the activity hasn't been assigned a numeric server ID yet, skip remote PATCH
+  if (typeof input.activity_id === 'string' && input.activity_id.startsWith('local-')) {
+    return {
+      ok: true,
+      item: {
+        status: input.status,
+        completed_at: input.completed_at,
+      },
+    };
+  }
+
+  const patchPayload: Record<string, unknown> = {
+    status: input.status,
+    completed_at: input.completed_at,
+  };
+  if (uploadedNew.length > 0) {
+    patchPayload.attachment_id = uploadedNew[0].id;
+    patchPayload.attachment_name = uploadedNew.map((a) => a.name).join(', ');
+    patchPayload.attachments_json = JSON.stringify(uploadedNew);
+  }
+
+  try {
+    if (Platform.OS === 'web') {
+      const res = await fetch('/api/activities', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ activity_id: input.activity_id, ...patchPayload }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        tableMissing?: boolean;
+        item?: ServiceActivity;
+        message?: string;
+      } | null;
+
+      if (res.ok && data?.ok && data.item) {
+        return { ok: true, item: data.item };
+      }
+      if (data?.tableMissing) {
+        return { ok: false, tableMissing: true, message: 'Activity table not created yet.' };
+      }
+      return { ok: false, message: data?.message ?? `HTTP ${res.status}` };
+    }
+
+    const base = getDirectusBase();
+    const res = await fetch(`${base}/items/general_service_activity/${input.activity_id}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${env.directusStaticToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(patchPayload),
+    });
+
+    if (res.status === 403 || res.status === 404) {
+      return { ok: false, tableMissing: true, message: 'Activity table not created yet.' };
+    }
+    if (!res.ok) {
+      return { ok: false, message: `HTTP ${res.status}` };
+    }
+    const payload = (await res.json()) as { data: ServiceActivity };
+    return { ok: true, item: payload.data };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : 'Network error',
+    };
+  }
+}
+
+/**
+ * Offline-first task status toggle (Pending <-> Completed) with proof attachment support.
+ */
+export async function updateActivityStatus(
+  input: UpdateActivityStatusInput,
+  isOnline = true
+): Promise<{ ok: true; updated: ServiceActivity | null } | { ok: false; message: string }> {
+  const existing = await loadCachedActivities(input.user_id);
+  const target = existing.find((a) => String(a.activity_id) === String(input.activity_id));
+  if (!target) {
+    return { ok: false, message: 'Activity not found.' };
+  }
+
+  const newLocalAttachments: ActivityAttachment[] = input.newAttachments.map((d) => ({
+    id: null,
+    uri: d.uri,
+    name: d.fileName,
+  }));
+  const combinedAttachments = [...(target.attachments ?? []), ...newLocalAttachments];
+
+  // Enforce: marking a task complete requires at least 1 photo attachment
+  if (input.status === 'completed' && combinedAttachments.length === 0 && !target.attachment_uri) {
+    return {
+      ok: false,
+      message: 'Please attach at least one photo to mark this task as complete.',
+    };
+  }
+
+  const updatedLocal: ServiceActivity = {
+    ...target,
+    status: input.status,
+    completed_at: input.completed_at,
+    attachments: combinedAttachments,
+    attachment_uri: target.attachment_uri ?? combinedAttachments[0]?.uri ?? null,
+    attachment_name:
+      combinedAttachments.length > 0
+        ? combinedAttachments.map((a) => a.name).join(', ')
+        : target.attachment_name,
+    synced: false,
+  };
+
+  const nextList = existing.map((a) =>
+    String(a.activity_id) === String(input.activity_id) ? updatedLocal : a
+  );
+  await saveCachedActivities(input.user_id, nextList);
+
+  const isLocalOnlyId =
+    typeof input.activity_id === 'string' && input.activity_id.startsWith('local-');
+
+  if (!isLocalOnlyId) {
+    if (isOnline) {
+      const remoteRes = await updateActivityStatusRemote(input);
+      if (remoteRes.ok) {
+        const syncedItem: ServiceActivity = { ...updatedLocal, synced: true };
+        await saveCachedActivities(
+          input.user_id,
+          nextList.map((a) =>
+            String(a.activity_id) === String(input.activity_id) ? syncedItem : a
+          )
+        );
+        return { ok: true, updated: syncedItem };
+      }
+      if (!remoteRes.tableMissing) {
+        await enqueueSyncItem({
+          id: `act-upd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          type: 'ACTIVITY_UPDATE',
+          createdAt: Date.now(),
+          payload: { input },
+        });
+      }
+    } else {
+      await enqueueSyncItem({
+        id: `act-upd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'ACTIVITY_UPDATE',
+        createdAt: Date.now(),
+        payload: { input },
+      });
+    }
+  }
+
+  return { ok: true, updated: updatedLocal };
 }

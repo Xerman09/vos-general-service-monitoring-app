@@ -15,8 +15,10 @@ import {
   AlertCircle,
   ArrowRight,
   Briefcase,
+  CalendarClock,
   Camera,
   CheckCircle2,
+  Circle,
   Image as ImageIcon,
   Trash2,
   User,
@@ -29,11 +31,23 @@ import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
 import { requireActiveGpsFix } from '../../services/locationService';
 import { colors, radius, spacing } from '../../theme/tokens';
-import type { ActivityAttachmentDraft } from '../../types/activity';
-import { getLocalDateTimeString } from '../../types/attendance';
+import type { ActivityAttachmentDraft, ActivityStatus } from '../../types/activity';
+import { getLocalDateString, getLocalDateTimeString } from '../../types/attendance';
+
+type SchedulePreset = 'none' | 'today' | 'tomorrow' | 'custom';
 
 function getCurrentTimestamp(): string {
   return getLocalDateTimeString(new Date()).replace('T', ' ');
+}
+
+function buildPresetSchedule(preset: 'today' | 'tomorrow'): string {
+  const d = new Date();
+  if (preset === 'tomorrow') {
+    d.setDate(d.getDate() + 1);
+    return `${getLocalDateString(d)} 09:00`;
+  }
+  const nextHour = Math.min(23, d.getHours() + 1);
+  return `${getLocalDateString(d)} ${String(nextHour).padStart(2, '0')}:00`;
 }
 
 export default function AddActivityScreen() {
@@ -44,11 +58,29 @@ export default function AddActivityScreen() {
   const [name, setName] = useState('');
   const [requestedBy, setRequestedBy] = useState('');
   const [description, setDescription] = useState('');
+  const [status, setStatus] = useState<ActivityStatus>('pending');
+  const [schedulePreset, setSchedulePreset] = useState<SchedulePreset>('none');
+  const [scheduledFor, setScheduledFor] = useState('');
   const [attachments, setAttachments] = useState<ActivityAttachmentDraft[]>([]);
-  const [focusedField, setFocusedField] = useState<'name' | 'requestedBy' | 'description' | null>(null);
+  const [focusedField, setFocusedField] = useState<
+    'name' | 'requestedBy' | 'description' | 'schedule' | null
+  >(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [successNote, setSuccessNote] = useState<string | null>(null);
+
+  function selectSchedulePreset(preset: SchedulePreset) {
+    setSchedulePreset(preset);
+    setFormError(null);
+    if (preset === 'none') {
+      setScheduledFor('');
+    } else if (preset === 'today' || preset === 'tomorrow') {
+      setScheduledFor(buildPresetSchedule(preset));
+      setStatus('pending');
+    } else if (!scheduledFor) {
+      setScheduledFor(buildPresetSchedule('today'));
+    }
+  }
 
   async function pickFromGallery() {
     setFormError(null);
@@ -110,11 +142,15 @@ export default function AddActivityScreen() {
     setSuccessNote(null);
 
     if (!name.trim()) {
-      setFormError('Activity name is required.');
+      setFormError('Task / Activity name is required.');
       return;
     }
     if (!requestedBy.trim()) {
       setFormError('Requested by is required.');
+      return;
+    }
+    if (status === 'completed' && attachments.length === 0) {
+      setFormError('At least one photo attachment is required to mark a task complete.');
       return;
     }
 
@@ -130,16 +166,20 @@ export default function AddActivityScreen() {
         }
       }
 
+      const nowStr = getCurrentTimestamp();
       const res = await addActivity({
         user_id: session.user.user_id,
         log_id: todayLog?.log_id ?? null,
         name: name.trim(),
         requested_by: requestedBy.trim(),
         description: description.trim(),
+        status,
+        scheduled_for: schedulePreset !== 'none' && scheduledFor.trim() ? scheduledFor.trim() : null,
+        completed_at: status === 'completed' ? nowStr : null,
         attachments,
         latitude: lat,
         longitude: lng,
-        activity_time: getCurrentTimestamp(),
+        activity_time: nowStr,
       });
 
       if (!res.ok) {
@@ -150,8 +190,17 @@ export default function AddActivityScreen() {
       setName('');
       setRequestedBy('');
       setDescription('');
+      setStatus('pending');
+      setSchedulePreset('none');
+      setScheduledFor('');
       setAttachments([]);
-      setSuccessNote('Activity saved.');
+      setSuccessNote(
+        schedulePreset !== 'none'
+          ? 'Task scheduled.'
+          : status === 'completed'
+            ? 'Task logged as completed.'
+            : 'Task saved as pending.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -168,10 +217,10 @@ export default function AddActivityScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerBlock}>
-          <Text style={styles.kicker}>SERVICE LOG</Text>
-          <Text style={styles.title}>New Activity</Text>
+          <Text style={styles.kicker}>TASKS & ACTIVITIES</Text>
+          <Text style={styles.title}>New Task</Text>
           <Text style={styles.subtitle}>
-            Record work performed and attach supporting photo documentation.
+            Log or schedule a service task. Attach proof photos to mark it complete.
           </Text>
         </View>
 
@@ -186,9 +235,9 @@ export default function AddActivityScreen() {
         )}
 
         <View style={styles.card}>
-          {/* 1. Activity Name */}
+          {/* 1. Task / Activity Name */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>ACTIVITY NAME</Text>
+            <Text style={styles.label}>TASK / ACTIVITY NAME</Text>
             <View
               style={[
                 styles.inputShell,
@@ -246,7 +295,60 @@ export default function AddActivityScreen() {
             </View>
           </View>
 
-          {/* 3. Description */}
+          {/* 3. Schedule (Optional) */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>SCHEDULE (OPTIONAL)</Text>
+            <View style={styles.chipRow}>
+              {(
+                [
+                  { id: 'none', label: 'None' },
+                  { id: 'today', label: 'Today' },
+                  { id: 'tomorrow', label: 'Tomorrow' },
+                  { id: 'custom', label: 'Custom' },
+                ] as { id: SchedulePreset; label: string }[]
+              ).map((opt) => {
+                const active = schedulePreset === opt.id;
+                return (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => selectSchedulePreset(opt.id)}
+                    style={[styles.chip, active && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {schedulePreset !== 'none' && (
+              <View
+                style={[
+                  styles.inputShell,
+                  focusedField === 'schedule' && styles.inputShellFocused,
+                ]}
+              >
+                <CalendarClock
+                  size={16}
+                  color={focusedField === 'schedule' ? colors.borderFocus : colors.accent}
+                  strokeWidth={2}
+                />
+                <TextInput
+                  style={[styles.inputInner, styles.tabular]}
+                  value={scheduledFor}
+                  onChangeText={setScheduledFor}
+                  placeholder="YYYY-MM-DD HH:mm"
+                  placeholderTextColor={colors.inkMuted}
+                  onFocus={() => setFocusedField('schedule')}
+                  onBlur={() => setFocusedField(null)}
+                  editable={!submitting}
+                />
+              </View>
+            )}
+          </View>
+
+          {/* 4. Description */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>DESCRIPTION</Text>
             <View
@@ -259,10 +361,10 @@ export default function AddActivityScreen() {
                 style={styles.textAreaInner}
                 value={description}
                 onChangeText={setDescription}
-                placeholder="Work performed, observations, or remarks..."
+                placeholder="Work details, instructions, or remarks..."
                 placeholderTextColor={colors.inkMuted}
                 multiline
-                numberOfLines={4}
+                numberOfLines={3}
                 textAlignVertical="top"
                 onFocus={() => setFocusedField('description')}
                 onBlur={() => setFocusedField(null)}
@@ -271,10 +373,70 @@ export default function AddActivityScreen() {
             </View>
           </View>
 
-          {/* 4. Multiple Attachments */}
+          {/* 5. Initial Task Status */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>STATUS</Text>
+            <View style={styles.statusRow}>
+              <Pressable
+                onPress={() => {
+                  setStatus('pending');
+                  setFormError(null);
+                }}
+                style={[styles.statusOption, status === 'pending' && styles.statusOptionPending]}
+              >
+                <Circle
+                  size={15}
+                  color={status === 'pending' ? colors.accent : colors.inkMuted}
+                  strokeWidth={2.2}
+                />
+                <Text
+                  style={[
+                    styles.statusOptionText,
+                    status === 'pending' && { color: colors.accent },
+                  ]}
+                >
+                  Pending
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  setStatus('completed');
+                  setFormError(null);
+                }}
+                style={[
+                  styles.statusOption,
+                  status === 'completed' && styles.statusOptionDone,
+                ]}
+              >
+                <CheckCircle2
+                  size={15}
+                  color={status === 'completed' ? colors.success : colors.inkMuted}
+                  strokeWidth={2.2}
+                />
+                <Text
+                  style={[
+                    styles.statusOptionText,
+                    status === 'completed' && { color: colors.success },
+                  ]}
+                >
+                  Completed
+                </Text>
+              </Pressable>
+            </View>
+            {status === 'completed' && attachments.length === 0 && (
+              <Text style={styles.proofHint}>
+                Photo attachment is required to mark this task as completed.
+              </Text>
+            )}
+          </View>
+
+          {/* 6. Multiple Attachments */}
           <View style={styles.fieldGroup}>
             <View style={styles.labelRow}>
-              <Text style={styles.label}>ATTACHMENTS</Text>
+              <Text style={styles.label}>
+                ATTACHMENTS {status === 'completed' ? '(REQUIRED)' : '(OPTIONAL)'}
+              </Text>
               {attachments.length > 0 && (
                 <Text style={styles.attachCount}>{attachments.length} selected</Text>
               )}
@@ -349,7 +511,9 @@ export default function AddActivityScreen() {
               <ActivityIndicator size="small" color={colors.inkOnBrand} />
             ) : (
               <>
-                <Text style={styles.submitBtnText}>Save Activity</Text>
+                <Text style={styles.submitBtnText}>
+                  {schedulePreset !== 'none' ? 'Schedule Task' : 'Save Task'}
+                </Text>
                 <ArrowRight size={17} color={colors.inkOnBrand} strokeWidth={2.2} />
               </>
             )}
@@ -447,8 +611,64 @@ const styles = StyleSheet.create({
     color: colors.accent,
     fontVariant: ['tabular-nums'],
   },
-  attachmentList: {
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
+  },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceInput,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipActive: {
+    backgroundColor: colors.accentTint,
+    borderColor: colors.accentBorder,
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.inkSecondary,
+  },
+  chipTextActive: {
+    color: colors.accent,
+    fontWeight: '700',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  statusOption: {
+    flex: 1,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceInput,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  statusOptionPending: {
+    borderColor: colors.accentBorder,
+    backgroundColor: colors.accentTint,
+  },
+  statusOptionDone: {
+    borderColor: 'rgba(52, 211, 153, 0.35)',
+    backgroundColor: colors.successTint,
+  },
+  statusOptionText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.inkSecondary,
+  },
+  proofHint: {
+    fontSize: 11,
+    color: colors.accent,
   },
   inputShell: {
     flexDirection: 'row',
@@ -471,8 +691,11 @@ const styles = StyleSheet.create({
     color: colors.ink,
     paddingVertical: 0,
   },
+  tabular: {
+    fontVariant: ['tabular-nums'],
+  },
   textAreaShell: {
-    minHeight: 104,
+    minHeight: 88,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -482,10 +705,13 @@ const styles = StyleSheet.create({
   },
   textAreaInner: {
     flex: 1,
-    minHeight: 80,
+    minHeight: 64,
     fontSize: 14,
     lineHeight: 20,
     color: colors.ink,
+  },
+  attachmentList: {
+    gap: 8,
   },
   attachButtonsRow: {
     flexDirection: 'row',

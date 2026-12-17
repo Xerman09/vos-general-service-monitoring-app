@@ -97,3 +97,50 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ ok: false, message }, { status: 502 });
   }
 }
+
+export async function PATCH(request: Request): Promise<Response> {
+  try {
+    const body = (await request.json().catch(() => null)) as
+      | (Record<string, unknown> & { activity_id?: string | number })
+      | null;
+    if (!body || !body.activity_id) {
+      return Response.json({ ok: false, message: 'activity_id is required.' }, { status: 400 });
+    }
+
+    const { activity_id, ...patchData } = body;
+    const { baseUrl, token } = getDirectusConfig();
+    const res = await fetch(`${baseUrl}/items/general_service_activity/${activity_id}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(patchData),
+    });
+
+    if (res.status === 403 || res.status === 404) {
+      return Response.json(
+        { ok: false, tableMissing: true, message: 'Table not created yet.' },
+        { status: 200 }
+      );
+    }
+
+    if (!res.ok) {
+      const errText = await res.text();
+      return Response.json(
+        { ok: false, message: `Failed to update activity: ${errText}` },
+        { status: 502 }
+      );
+    }
+
+    const payload = (await res.json()) as { data: ServiceActivity };
+    return Response.json(
+      { ok: true, item: { ...payload.data, synced: true } },
+      { status: 200 }
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to update activity.';
+    return Response.json({ ok: false, message }, { status: 502 });
+  }
+}

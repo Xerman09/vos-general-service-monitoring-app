@@ -1,3 +1,5 @@
+export type ActivityStatus = 'pending' | 'completed';
+
 export interface ActivityAttachment {
   id: string | null;
   uri: string;
@@ -11,6 +13,9 @@ export interface ServiceActivity {
   name: string;
   requested_by: string;
   description: string;
+  status: ActivityStatus;
+  scheduled_for: string | null; // YYYY-MM-DD HH:mm
+  completed_at: string | null; // YYYY-MM-DD HH:mm:ss
   attachment_id: string | null;
   attachment_uri: string | null;
   attachment_name: string | null;
@@ -34,8 +39,19 @@ export interface CreateActivityInput {
   name: string;
   requested_by: string;
   description: string;
+  status: ActivityStatus;
+  scheduled_for: string | null;
+  completed_at: string | null;
   attachments: ActivityAttachmentDraft[];
   latitude: number | null;
   longitude: number | null;
   activity_time: string;
+}
+
+export interface UpdateActivityStatusInput {
+  user_id: number;
+  activity_id: string | number;
+  status: ActivityStatus;
+  completed_at: string | null;
+  newAttachments: ActivityAttachmentDraft[];
 }

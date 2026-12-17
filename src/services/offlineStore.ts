@@ -1,6 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { CreateActivityInput, ServiceActivity } from '../types/activity';
+import type {
+  CreateActivityInput,
+  ServiceActivity,
+  UpdateActivityStatusInput,
+} from '../types/activity';
 import type { AttendanceLog, MovementPoint, TrackingGapEvent } from '../types/attendance';
 import type { CreateSosInput, SosAlert } from '../types/sos';
 
@@ -49,6 +53,14 @@ export type OfflineQueueItem =
       payload: {
         localActivityId: string;
         input: CreateActivityInput;
+      };
+    }
+  | {
+      id: string;
+      type: 'ACTIVITY_UPDATE';
+      createdAt: number;
+      payload: {
+        input: UpdateActivityStatusInput;
       };
     }
   | {

@@ -1,4 +1,4 @@
-import { createActivityRemote } from './activityService';
+import { createActivityRemote, updateActivityStatusRemote } from './activityService';
 import { punchAttendance, recordGpsMovementBatch } from './attendanceService';
 import {
   loadCachedActivities,
@@ -146,6 +146,29 @@ export function runOfflineSync(): Promise<SyncRunResult> {
           );
         } else if (remoteRes.tableMissing) {
           // Table not created in Directus yet — keep stored locally without blocking queue
+          continue;
+        } else {
+          hadErrors = true;
+          remaining.push(...queue.slice(i));
+          break;
+        }
+        continue;
+      }
+
+      if (item.type === 'ACTIVITY_UPDATE') {
+        const remoteRes = await updateActivityStatusRemote(item.payload.input);
+        if (remoteRes.ok) {
+          syncedCount++;
+          const cachedActs = await loadCachedActivities(item.payload.input.user_id);
+          await saveCachedActivities(
+            item.payload.input.user_id,
+            cachedActs.map((a) =>
+              String(a.activity_id) === String(item.payload.input.activity_id)
+                ? { ...a, ...remoteRes.item, synced: true }
+                : a
+            )
+          );
+        } else if (remoteRes.tableMissing) {
           continue;
         } else {
           hadErrors = true;
