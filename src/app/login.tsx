@@ -67,9 +67,14 @@ export default function LoginScreen() {
   } = useAuth();
   const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { width } = useWindowDimensions();
-  const isWideWeb = Platform.OS === 'web' && width > 560;
+  const [hydrated, setHydrated] = useState(Platform.OS !== 'web');
+  const isWideWeb = hydrated && Platform.OS === 'web' && width > 560;
   const { colors, isDark, toggleTheme } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

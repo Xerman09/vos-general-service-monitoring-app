@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useTheme } from '../context/ThemeContext';
@@ -15,7 +15,12 @@ const BAR_WIDTH = 52;
 export function AppLoader({ label = 'Preparing workspace' }: AppLoaderProps) {
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
-  const isWideWeb = Platform.OS === 'web' && width > 560;
+  const [hydrated, setHydrated] = useState(Platform.OS !== 'web');
+  const isWideWeb = hydrated && Platform.OS === 'web' && width > 560;
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const pulseAnim = useRef(new Animated.Value(0)).current;
   const glideAnim = useRef(new Animated.Value(0)).current;

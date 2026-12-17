@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -64,10 +64,15 @@ export default function TabsLayout() {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(Platform.OS !== 'web');
   const pathname = usePathname();
   const { width } = useWindowDimensions();
 
-  const isWideWeb = Platform.OS === 'web' && width > 560;
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
+  const isWideWeb = hydrated && Platform.OS === 'web' && width > 560;
 
   if (isHydrating) {
     return <AppLoader />;
