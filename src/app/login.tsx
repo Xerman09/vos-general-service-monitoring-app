@@ -11,6 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import Constants from 'expo-constants';
 import {
   AlertCircle,
   ArrowRight,
@@ -23,15 +24,17 @@ import {
   Lock,
   Mail,
   ShieldAlert,
+  ShieldCheck,
   UserX,
+  X,
   type LucideIcon,
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Line } from 'react-native-svg';
 
 import { VosLogo } from '../components/VosLogo';
-import { env } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { colors, radius, spacing } from '../theme/tokens';
 import type { AuthErrorCode } from '../types/user';
@@ -49,7 +52,7 @@ function getErrorMeta(code: AuthErrorCode): {
     case 'ACCOUNT_INACTIVE':
       return { Icon: UserX, title: 'Account Inactive', tone: 'danger' };
     case 'NETWORK_ERROR':
-      return { Icon: CloudOff, title: 'Server Unreachable', tone: 'warning' };
+      return { Icon: CloudOff, title: 'Connection Issue', tone: 'warning' };
     case 'VALIDATION_ERROR':
       return { Icon: AlertCircle, title: 'Check Input', tone: 'warning' };
     default:
@@ -114,8 +117,9 @@ export default function LoginScreen() {
     }
   }
 
-  const hostLabel = env.apiBaseUrl.replace(/^https?:\/\//, '');
+  const appVersion = Constants.expoConfig?.version ?? '1.0.2';
   const errorMeta = errorState ? getErrorMeta(errorState.code) : null;
+  const showBiometrics = biometricCapability.available && Boolean(biometricEnrolledEmail);
 
   return (
     <View style={[styles.outerBackdrop, isWideWeb && styles.outerBackdropWide]}>
@@ -124,6 +128,45 @@ export default function LoginScreen() {
         edges={['top', 'bottom']}
       >
         <StatusBar style="light" />
+
+        {/* Subtle Architectural Precision Hairline Backdrop */}
+        <View style={styles.bgDecor} pointerEvents="none">
+          <Svg width="100%" height="260" viewBox="0 0 440 260">
+            <Circle
+              cx="220"
+              cy="92"
+              r="140"
+              fill="none"
+              stroke="rgba(148, 179, 219, 0.06)"
+              strokeWidth="1"
+            />
+            <Circle
+              cx="220"
+              cy="92"
+              r="205"
+              fill="none"
+              stroke="rgba(148, 179, 219, 0.04)"
+              strokeWidth="1"
+            />
+            <Line
+              x1="0"
+              y1="92"
+              x2="440"
+              y2="92"
+              stroke="rgba(148, 179, 219, 0.045)"
+              strokeWidth="1"
+            />
+            <Line
+              x1="220"
+              y1="0"
+              x2="220"
+              y2="240"
+              stroke="rgba(148, 179, 219, 0.045)"
+              strokeWidth="1"
+            />
+          </Svg>
+        </View>
+
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -133,32 +176,35 @@ export default function LoginScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Top Status Strip */}
-            <View style={styles.topStrip}>
-              <View style={styles.envIndicator}>
-                <View style={styles.statusDot} />
-                <Text style={styles.envStripText}>{hostLabel.toUpperCase()}</Text>
+            {/* Centered Architectural Brand Hero */}
+            <View style={styles.brandHero}>
+              <View style={styles.logoHalo}>
+                <VosLogo size={58} variant="mark" tone="dark" />
               </View>
-              <Text style={styles.topMeta}>VOS · FIELD OPS</Text>
+
+              <View style={styles.wordmarkRow}>
+                <Text style={styles.wordmark}>VOS</Text>
+                <View style={styles.goldDot} />
+                <Text style={styles.wordmarkTag}>MONITORING</Text>
+              </View>
+              <Text style={styles.tagline}>General Service Operations</Text>
             </View>
 
-            {/* Brand + Editorial Heading */}
-            <View style={styles.mainBlock}>
-              <View style={styles.brandHeader}>
-                <VosLogo size={48} variant="lockup" tone="dark" />
-              </View>
+            {/* Sculpted Form Card */}
+            <View style={styles.formCard}>
+              <View style={styles.cardAccentLine} />
 
-              <View style={styles.headingBlock}>
-                <Text style={styles.heading}>Sign in</Text>
-                <Text style={styles.subheading}>
-                  Enter your VOS employee credentials to continue.
-                </Text>
-              </View>
+              <View style={styles.cardBody}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.cardTitle}>Welcome back</Text>
+                  <Text style={styles.cardSubtitle}>
+                    Sign in with your VOS employee credentials
+                  </Text>
+                </View>
 
-              {/* Layered Midnight Navy Form Card */}
-              <View style={styles.formCard}>
+                {/* Email Input */}
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>EMPLOYEE EMAIL</Text>
+                  <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
                   <View
                     style={[
                       styles.inputWrapper,
@@ -190,9 +236,20 @@ export default function LoginScreen() {
                       onSubmitEditing={() => passwordInputRef.current?.focus()}
                       editable={!submitting}
                     />
+                    {email.length > 0 && !submitting && (
+                      <Pressable
+                        onPress={() => setEmail('')}
+                        hitSlop={10}
+                        style={styles.trailingBtn}
+                        accessibilityLabel="Clear email"
+                      >
+                        <X size={15} color={colors.inkMuted} strokeWidth={2} />
+                      </Pressable>
+                    )}
                   </View>
                 </View>
 
+                {/* Password Input */}
                 <View style={styles.fieldGroup}>
                   <Text style={styles.fieldLabel}>PASSWORD</Text>
                   <View
@@ -215,7 +272,7 @@ export default function LoginScreen() {
                         setPassword(text);
                         if (errorState) setErrorState(null);
                       }}
-                      placeholder="Enter password"
+                      placeholder="Enter your password"
                       placeholderTextColor={colors.inkMuted}
                       secureTextEntry={!showPassword}
                       autoCapitalize="none"
@@ -230,23 +287,26 @@ export default function LoginScreen() {
                     <Pressable
                       onPress={() => setShowPassword((prev) => !prev)}
                       hitSlop={10}
-                      style={styles.eyeButton}
+                      style={styles.trailingBtn}
                       accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? (
-                        <EyeOff size={18} color={colors.inkSecondary} strokeWidth={2} />
+                        <EyeOff size={17} color={colors.inkSecondary} strokeWidth={2} />
                       ) : (
-                        <Eye size={18} color={colors.inkSecondary} strokeWidth={2} />
+                        <Eye size={17} color={colors.inkSecondary} strokeWidth={2} />
                       )}
                     </Pressable>
                   </View>
                 </View>
 
+                {/* Inline Structured Error Banner */}
                 {errorState && errorMeta && (
                   <View
                     style={[
                       styles.errorBanner,
-                      errorMeta.tone === 'warning' ? styles.errorBannerWarning : styles.errorBannerDanger,
+                      errorMeta.tone === 'warning'
+                        ? styles.errorBannerWarning
+                        : styles.errorBannerDanger,
                     ]}
                     accessibilityRole="alert"
                   >
@@ -270,6 +330,7 @@ export default function LoginScreen() {
                   </View>
                 )}
 
+                {/* Primary Sign In Button */}
                 <Pressable
                   onPress={handleSubmit}
                   disabled={submitting}
@@ -291,28 +352,42 @@ export default function LoginScreen() {
                   )}
                 </Pressable>
 
-                {biometricCapability.available && biometricEnrolledEmail && (
-                  <Pressable
-                    onPress={handleBiometricLogin}
-                    disabled={submitting}
-                    style={({ pressed }) => [
-                      styles.biometricBtn,
-                      pressed && !submitting && styles.biometricBtnPressed,
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Sign in with ${biometricCapability.label}`}
-                  >
-                    <Fingerprint size={18} color={colors.accent} strokeWidth={2} />
-                    <Text style={styles.biometricBtnText}>
-                      Sign in with {biometricCapability.label}
-                    </Text>
-                  </Pressable>
+                {/* Biometric Login Divider + Button */}
+                {showBiometrics && (
+                  <>
+                    <View style={styles.orRow}>
+                      <View style={styles.orLine} />
+                      <Text style={styles.orText}>OR</Text>
+                      <View style={styles.orLine} />
+                    </View>
+
+                    <Pressable
+                      onPress={handleBiometricLogin}
+                      disabled={submitting}
+                      style={({ pressed }) => [
+                        styles.biometricBtn,
+                        pressed && !submitting && styles.biometricBtnPressed,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Sign in with ${biometricCapability.label}`}
+                    >
+                      <Fingerprint size={18} color={colors.accent} strokeWidth={2} />
+                      <Text style={styles.biometricBtnText}>
+                        Continue with {biometricCapability.label}
+                      </Text>
+                    </Pressable>
+                  </>
                 )}
               </View>
             </View>
 
+            {/* Clean Enterprise Security Footer */}
             <View style={styles.footer}>
-              <Text style={styles.footerText}>VOS Employee Directory · {hostLabel}</Text>
+              <View style={styles.footerBadge}>
+                <ShieldCheck size={13} color={colors.accent} strokeWidth={2} />
+                <Text style={styles.footerText}>Protected by VOS Employee Directory</Text>
+              </View>
+              <Text style={styles.versionText}>v{appVersion}</Text>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -336,6 +411,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     backgroundColor: colors.ground,
+    position: 'relative',
   },
   shellMobileFrame: {
     maxWidth: 440,
@@ -345,73 +421,96 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
     overflow: 'hidden',
   },
+  bgDecor: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 260,
+  },
   flex: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
+    paddingTop: 42,
     paddingBottom: spacing.xl,
     justifyContent: 'space-between',
+    gap: spacing.xl,
   },
-  topStrip: {
+  brandHero: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  logoHalo: {
+    padding: 6,
+    borderRadius: 20,
+    backgroundColor: 'rgba(14, 32, 56, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(229, 169, 60, 0.25)',
+    marginBottom: 4,
+  },
+  wordmarkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
   },
-  envIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-  },
-  envStripText: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.9,
-    color: colors.inkSecondary,
-    fontVariant: ['tabular-nums'],
-  },
-  topMeta: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    color: colors.inkMuted,
-  },
-  mainBlock: {
-    paddingVertical: spacing.xl,
-  },
-  brandHeader: {
-    marginBottom: spacing.xxl,
-  },
-  headingBlock: {
-    gap: 6,
-    marginBottom: spacing.xl,
-  },
-  heading: {
-    fontSize: 30,
+  wordmark: {
+    fontSize: 22,
     fontWeight: '800',
-    letterSpacing: -0.8,
+    letterSpacing: -0.4,
     color: colors.ink,
   },
-  subheading: {
-    fontSize: 14,
-    lineHeight: 21,
+  goldDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.accent,
+  },
+  wordmarkTag: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.6,
+    color: colors.accent,
+  },
+  tagline: {
+    fontSize: 12,
+    fontWeight: '500',
+    letterSpacing: 0.4,
     color: colors.inkSecondary,
   },
   formCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.xl,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
+    overflow: 'hidden',
+  },
+  cardAccentLine: {
+    height: 2,
+    width: '100%',
+    backgroundColor: colors.brandMuted,
+    opacity: 0.85,
+  },
+  cardBody: {
     padding: spacing.xl,
     gap: spacing.lg,
+  },
+  cardHeader: {
+    gap: 4,
+    marginBottom: 2,
+  },
+  cardTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: colors.ink,
+  },
+  cardSubtitle: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.inkSecondary,
   },
   fieldGroup: {
     gap: 8,
@@ -425,7 +524,7 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 48,
+    height: 52,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -445,7 +544,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     paddingVertical: 0,
   },
-  eyeButton: {
+  trailingBtn: {
     paddingLeft: 8,
     paddingVertical: 4,
   },
@@ -473,23 +572,25 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   errorTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   errorMessage: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 17,
     color: colors.ink,
   },
   submitButton: {
-    height: 50,
+    height: 52,
     borderRadius: radius.md,
     backgroundColor: colors.brandMuted,
+    borderWidth: 1,
+    borderColor: 'rgba(147, 197, 253, 0.25)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 4,
+    marginTop: 2,
   },
   submitButtonPressed: {
     backgroundColor: colors.brandPressed,
@@ -504,8 +605,24 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
     color: colors.inkOnBrand,
   },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  orText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: colors.inkMuted,
+  },
   biometricBtn: {
-    height: 46,
+    height: 48,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceInput,
     borderWidth: 1,
@@ -525,12 +642,24 @@ const styles = StyleSheet.create({
   },
   footer: {
     alignItems: 'center',
-    paddingTop: spacing.lg,
+    gap: 4,
+    paddingTop: spacing.sm,
+  },
+  footerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   footerText: {
     fontSize: 11,
     fontWeight: '600',
     color: colors.inkMuted,
+  },
+  versionText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.inkMuted,
+    opacity: 0.65,
     fontVariant: ['tabular-nums'],
   },
 });
