@@ -40,8 +40,8 @@ function formatLiveClock(date: Date): string {
 export default function HomeTabScreen() {
   const { session } = useAuth();
   const { activities } = useActivities();
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const {
     todayLog,
     attendanceHistory,
@@ -121,13 +121,13 @@ export default function HomeTabScreen() {
               style={[
                 styles.statusDot,
                 isTimedIn && { backgroundColor: colors.accent },
-                isCompletedToday && { backgroundColor: colors.inkOnBrandMuted },
+                isCompletedToday && { backgroundColor: colors.inkMuted },
               ]}
             />
             <Text
               style={[
                 styles.statusPillText,
-                isTimedIn && { color: colors.inkOnBrand },
+                isTimedIn && { color: colors.ink },
               ]}
             >
               {shiftLabel}
@@ -151,7 +151,7 @@ export default function HomeTabScreen() {
         {/* GPS Requirement / Warning Banner */}
         {gpsWarning && (
           <View style={styles.warningBox}>
-            <MapPin size={17} color="#FCA5A5" strokeWidth={2} />
+            <MapPin size={17} color={colors.danger} strokeWidth={2} />
             <View style={styles.warningBody}>
               <Text style={styles.warningTitle}>GPS Required</Text>
               <Text style={styles.warningText}>{gpsWarning}</Text>
@@ -164,7 +164,7 @@ export default function HomeTabScreen() {
 
         {actionError && (
           <View style={styles.warningBox}>
-            <AlertCircle size={17} color="#FCA5A5" strokeWidth={2} />
+            <AlertCircle size={17} color={colors.danger} strokeWidth={2} />
             <View style={styles.warningBody}>
               <Text style={styles.warningTitle}>Sync Error</Text>
               <Text style={styles.warningText}>{actionError}</Text>
@@ -187,10 +187,10 @@ export default function HomeTabScreen() {
               accessibilityLabel="Time In"
             >
               {isPunching ? (
-                <ActivityIndicator size="small" color={colors.brand} />
+                <ActivityIndicator size="small" color={colors.ground} />
               ) : (
                 <>
-                  <LocateFixed size={18} color={colors.brand} strokeWidth={2.2} />
+                  <LocateFixed size={18} color={colors.ground} strokeWidth={2.2} />
                   <Text style={styles.primaryBtnText}>Time In</Text>
                 </>
               )}
@@ -298,7 +298,7 @@ export default function HomeTabScreen() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, _isDark: boolean) =>
   StyleSheet.create({
   container: {
     padding: spacing.lg,
@@ -349,10 +349,10 @@ const createStyles = (colors: ThemeColors) =>
     backgroundColor: colors.surfaceSubtle,
   },
   heroCard: {
-    backgroundColor: colors.brand,
+    backgroundColor: colors.surface,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.brandBorder,
+    borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.lg,
   },
@@ -366,14 +366,14 @@ const createStyles = (colors: ThemeColors) =>
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1,
-    color: colors.inkOnBrandMuted,
+    color: colors.inkMuted,
     fontVariant: ['tabular-nums'],
   },
   liveClock: {
     fontSize: 28,
     fontWeight: '800',
     letterSpacing: -0.9,
-    color: colors.inkOnBrand,
+    color: colors.ink,
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
@@ -384,35 +384,36 @@ const createStyles = (colors: ThemeColors) =>
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: radius.sm,
-    backgroundColor: colors.brandElevated,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: colors.brandBorder,
+    borderColor: colors.border,
   },
   statusPillActive: {
-    borderColor: colors.accent,
+    borderColor: colors.accentBorder,
+    backgroundColor: colors.accentTint,
   },
   statusPillDone: {
-    backgroundColor: colors.brandElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   statusDot: {
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: colors.inkOnBrandMuted,
+    backgroundColor: colors.inkMuted,
   },
   statusPillText: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.7,
-    color: colors.inkOnBrandMuted,
+    color: colors.inkSecondary,
   },
   punchGrid: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.brandElevated,
+    backgroundColor: colors.surfaceInput,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.brandBorder,
+    borderColor: colors.border,
     paddingVertical: 14,
   },
   punchCell: {
@@ -423,18 +424,18 @@ const createStyles = (colors: ThemeColors) =>
   punchDivider: {
     width: 1,
     height: 30,
-    backgroundColor: colors.brandBorder,
+    backgroundColor: colors.border,
   },
   punchLabel: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 1.1,
-    color: colors.inkOnBrandMuted,
+    color: colors.inkMuted,
   },
   punchValue: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.inkOnBrand,
+    color: colors.ink,
     fontVariant: ['tabular-nums'],
   },
   warningBox: {
@@ -444,8 +445,8 @@ const createStyles = (colors: ThemeColors) =>
     padding: 12,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(252, 165, 165, 0.35)',
-    backgroundColor: 'rgba(185, 28, 28, 0.22)',
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.dangerTint,
   },
   warningBody: {
     flex: 1,
@@ -453,25 +454,25 @@ const createStyles = (colors: ThemeColors) =>
   warningTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FCA5A5',
+    color: colors.danger,
   },
   warningText: {
     fontSize: 12,
     lineHeight: 17,
-    color: colors.inkOnBrand,
+    color: colors.ink,
     marginTop: 2,
   },
   retryChip: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.sm,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.ink,
     alignSelf: 'center',
   },
   retryChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.brand,
+    color: colors.ground,
   },
   actionBlock: {
     gap: 10,
@@ -479,7 +480,7 @@ const createStyles = (colors: ThemeColors) =>
   primaryBtn: {
     height: 52,
     borderRadius: radius.md,
-    backgroundColor: colors.inkOnBrand,
+    backgroundColor: colors.ink,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -492,7 +493,7 @@ const createStyles = (colors: ThemeColors) =>
   primaryBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: colors.brand,
+    color: colors.ground,
   },
   timeOutBtn: {
     height: 50,
@@ -510,7 +511,7 @@ const createStyles = (colors: ThemeColors) =>
   timeOutBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: colors.surface,
+    color: colors.inkOnBrand,
   },
   btnDisabled: {
     opacity: 0.65,
@@ -518,7 +519,7 @@ const createStyles = (colors: ThemeColors) =>
   gpsNotice: {
     fontSize: 11,
     lineHeight: 16,
-    color: colors.inkOnBrandMuted,
+    color: colors.inkMuted,
     textAlign: 'center',
   },
   completedBar: {
@@ -528,14 +529,14 @@ const createStyles = (colors: ThemeColors) =>
     gap: 8,
     paddingVertical: 11,
     borderRadius: radius.md,
-    backgroundColor: colors.brandElevated,
+    backgroundColor: colors.surfaceInput,
     borderWidth: 1,
-    borderColor: colors.brandBorder,
+    borderColor: colors.border,
   },
   completedText: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.inkOnBrand,
+    color: colors.ink,
   },
   gpsCard: {
     backgroundColor: colors.surface,
