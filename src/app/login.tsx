@@ -33,7 +33,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { VosLogo } from '../components/VosLogo';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { cardElevation, radius, type ThemeColors } from '../theme/tokens';
+import { cardElevation, radius, textFont, type ThemeColors } from '../theme/tokens';
 import type { AuthErrorCode } from '../types/user';
 
 function getErrorMeta(code: AuthErrorCode): {
@@ -371,13 +371,14 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     brandName: {
       fontSize: 18,
-      fontWeight: '700',
+      ...textFont('bold'),
       letterSpacing: -0.3,
       color: colors.ink,
       marginTop: 4,
     },
     brandSub: {
       fontSize: 12,
+      ...textFont('regular'),
       color: colors.inkMuted,
     },
     formArea: {
@@ -391,13 +392,14 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     heading: {
       fontSize: 30,
-      fontWeight: '600',
+      ...textFont('semibold'),
       letterSpacing: -0.8,
       color: colors.ink,
       textAlign: 'center',
     },
     subheading: {
       fontSize: 14,
+      ...textFont('regular'),
       lineHeight: 20,
       color: colors.inkSecondary,
       textAlign: 'center',
@@ -479,7 +481,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     submitBtnText: {
       fontSize: 15,
-      fontWeight: '600',
+      ...textFont('semibold'),
       color: colors.inkOnBrand,
     },
     biometricBtn: {

@@ -24,7 +24,7 @@ import { useActivities } from '../../context/ActivityContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { cardElevation, radius, spacing, type ThemeColors } from '../../theme/tokens';
+import { cardElevation, radius, spacing, textFont, type ThemeColors } from '../../theme/tokens';
 import { formatTimeDisplay } from '../../types/attendance';
 import { getUserFullName } from '../../types/user';
 
@@ -316,12 +316,13 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     name: {
       fontSize: 22,
-      fontWeight: '600',
+      ...textFont('semibold'),
       letterSpacing: -0.4,
       color: colors.ink,
     },
     meta: {
       fontSize: 13,
+      ...textFont('regular'),
       color: colors.inkSecondary,
       marginTop: 2,
     },
@@ -370,7 +371,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     liveClock: {
       fontSize: 34,
-      fontWeight: '600',
+      ...textFont('semibold'),
       letterSpacing: -1,
       color: colors.ink,
       fontVariant: ['tabular-nums'],
@@ -396,12 +397,12 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     punchLabel: {
       fontSize: 12,
-      fontWeight: '500',
+      ...textFont('medium'),
       color: colors.inkMuted,
     },
     punchValue: {
       fontSize: 16,
-      fontWeight: '600',
+      ...textFont('semibold'),
       color: colors.ink,
       fontVariant: ['tabular-nums'],
     },
@@ -453,7 +454,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     primaryBtnText: {
       fontSize: 15,
-      fontWeight: '600',
+      ...textFont('semibold'),
       color: colors.inkOnBrand,
     },
     timeOutBtn: {
@@ -467,7 +468,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     timeOutBtnText: {
       fontSize: 15,
-      fontWeight: '600',
+      ...textFont('semibold'),
       color: colors.inkOnBrand,
     },
     btnPressed: {

@@ -1,4 +1,4 @@
-import { Platform, type ViewStyle } from 'react-native';
+import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -149,6 +149,23 @@ export function cardElevation(isDark: boolean): ViewStyle {
 }
 
 export const colors = darkColors;
+
+export const fonts = {
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semibold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
+} as const;
+
+export function textFont(
+  weight: 'regular' | 'medium' | 'semibold' | 'bold' = 'regular'
+): TextStyle {
+  if (Platform.OS === 'web') {
+    const map = { regular: '400', medium: '500', semibold: '600', bold: '700' } as const;
+    return { fontFamily: 'Plus Jakarta Sans', fontWeight: map[weight] };
+  }
+  return { fontFamily: fonts[weight] };
+}
 
 export const spacing = {
   xs: 4,

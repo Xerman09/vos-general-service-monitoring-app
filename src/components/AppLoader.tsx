@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useTheme } from '../context/ThemeContext';
-import { radius } from '../theme/tokens';
+import { radius, textFont } from '../theme/tokens';
 import { VosLogo } from './VosLogo';
 
 interface AppLoaderProps {
@@ -146,13 +146,13 @@ const styles = StyleSheet.create({
   },
   brand: {
     fontSize: 20,
-    fontWeight: '700',
+    ...textFont('bold'),
     letterSpacing: -0.4,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 13,
-    fontWeight: '500',
+    ...textFont('medium'),
     marginTop: 3,
     marginBottom: 28,
     textAlign: 'center',
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   status: {
     marginTop: 14,
     fontSize: 12,
-    fontWeight: '500',
+    ...textFont('medium'),
     textAlign: 'center',
   },
 });

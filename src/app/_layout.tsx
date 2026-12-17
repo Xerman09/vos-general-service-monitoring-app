@@ -1,6 +1,14 @@
 import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  useFonts,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -15,12 +23,37 @@ import { OfflineProvider } from '../context/OfflineContext';
 import { SosProvider } from '../context/SosContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 function ThemedAppShell() {
   const { colors, isDark } = useTheme();
+  const [fontsLoaded, fontError] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
 
-  // Keep browser autofill background & text matched to current Dark / Light mode
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsLoaded, fontError]);
+
+  // Apply crisp Plus Jakarta Sans + smooth font rendering & autofill styling on Web
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+
+    const fontLinkId = 'vos-google-font-jakarta';
+    if (!document.getElementById(fontLinkId)) {
+      const link = document.createElement('link');
+      link.id = fontLinkId;
+      link.rel = 'stylesheet';
+      link.href =
+        'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
+      document.head.appendChild(link);
+    }
+
     const styleId = 'vos-input-autofill-theme-fix';
     let style = document.getElementById(styleId) as HTMLStyleElement | null;
     if (!style) {
@@ -31,6 +64,15 @@ function ThemedAppShell() {
     const bg = colors.surface;
     const fg = colors.ink;
     style.textContent = `
+      html, body, #root,
+      .css-text-146c3p1,
+      .css-textHasAncestor-1jxf684,
+      .css-textinput-11aywtz,
+      input, textarea, button {
+        font-family: 'Plus Jakarta Sans', 'PlusJakartaSans_400Regular', -apple-system, BlinkMacSystemFont, sans-serif !important;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
       input, textarea {
         outline: none !important;
         box-shadow: none !important;

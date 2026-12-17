@@ -4,7 +4,7 @@ import { Menu, Moon, ShieldAlert, Sun } from 'lucide-react-native';
 
 import { useSos } from '../context/SosContext';
 import { useTheme } from '../context/ThemeContext';
-import { radius, spacing, type ThemeColors } from '../theme/tokens';
+import { radius, spacing, textFont, type ThemeColors } from '../theme/tokens';
 
 interface AppHeaderProps {
   title: string;
@@ -82,7 +82,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     title: {
       fontSize: 17,
-      fontWeight: '600',
+      ...textFont('semibold'),
       letterSpacing: -0.3,
       color: colors.ink,
     },
@@ -102,7 +102,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     sosText: {
       fontSize: 12,
-      fontWeight: '700',
+      ...textFont('bold'),
       letterSpacing: 0.3,
       color: colors.danger,
     },
