@@ -69,6 +69,15 @@ export interface MovementPoint {
   synced: boolean;
 }
 
+export interface TrackingGapEvent {
+  id: string;
+  logId: number;
+  startedAt: string; // YYYY-MM-DDTHH:mm:ss
+  resumedAt: string; // YYYY-MM-DDTHH:mm:ss
+  durationMinutes: number;
+  reason: 'DEVICE_OFFLINE_OR_SHUTDOWN';
+}
+
 export function getLocalDateString(date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');

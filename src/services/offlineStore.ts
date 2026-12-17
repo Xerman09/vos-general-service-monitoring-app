@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { CreateActivityInput, ServiceActivity } from '../types/activity';
-import type { AttendanceLog, MovementPoint } from '../types/attendance';
+import type { AttendanceLog, MovementPoint, TrackingGapEvent } from '../types/attendance';
 import type { CreateSosInput, SosAlert } from '../types/sos';
 
 const QUEUE_KEY = 'vos_offline_sync_queue_v1';
@@ -64,6 +64,8 @@ export type OfflineQueueItem =
 export interface CachedAttendanceState {
   log: AttendanceLog | null;
   trail: MovementPoint[];
+  gaps?: TrackingGapEvent[];
+  lastHeartbeatAt?: number | null;
   updatedAt: number;
 }
 

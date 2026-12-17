@@ -15,6 +15,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.vos.generalservicemonitoring',
+    permissions: ['RECEIVE_BOOT_COMPLETED'],
     adaptiveIcon: {
       backgroundColor: '#0B1F3A',
       foregroundImage: './assets/android-icon-foreground.png',

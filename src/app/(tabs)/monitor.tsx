@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LocateFixed } from 'lucide-react-native';
+import { AlertTriangle, LocateFixed } from 'lucide-react-native';
 
 import { EmptyState } from '../../components/EmptyState';
 import { GpsTrackMap } from '../../components/GpsTrackMap';
@@ -14,6 +14,7 @@ export default function MonitorTabScreen() {
     gpsActive,
     currentCoords,
     movementTrail,
+    trackingGaps,
     totalDistanceMeters,
     pendingSyncCount,
   } = useAttendance();
@@ -77,6 +78,26 @@ export default function MonitorTabScreen() {
               </View>
             </View>
           </View>
+
+          {/* Detected Shutdown / Offline Gaps */}
+          {trackingGaps.length > 0 && (
+            <View style={styles.gapCard}>
+              <View style={styles.gapHeader}>
+                <AlertTriangle size={15} color={colors.accent} strokeWidth={2.2} />
+                <Text style={styles.gapTitle}>
+                  Device Offline / Shutdown Gaps ({trackingGaps.length})
+                </Text>
+              </View>
+              {trackingGaps.map((gap) => (
+                <View key={gap.id} style={styles.gapRow}>
+                  <Text style={styles.gapTime}>
+                    {formatTimeDisplay(gap.startedAt)} → {formatTimeDisplay(gap.resumedAt)}
+                  </Text>
+                  <Text style={styles.gapDuration}>{gap.durationMinutes} min gap</Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           {/* Movement Points List */}
           <View style={styles.sectionHeader}>
@@ -211,6 +232,44 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: colors.inkMuted,
+  },
+  gapCard: {
+    backgroundColor: colors.accentTint,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    padding: spacing.md,
+    gap: 8,
+  },
+  gapHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  gapTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.accent,
+  },
+  gapRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(229, 169, 60, 0.2)',
+  },
+  gapTime: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  gapDuration: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.accent,
+    fontVariant: ['tabular-nums'],
   },
   listCard: {
     backgroundColor: colors.surface,

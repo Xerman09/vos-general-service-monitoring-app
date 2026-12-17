@@ -1,13 +1,18 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { BellOff, ShieldAlert } from 'lucide-react-native';
+import { AlertTriangle, BellOff, ShieldAlert } from 'lucide-react-native';
 
 import { EmptyState } from '../../components/EmptyState';
+import { useAttendance } from '../../context/AttendanceContext';
 import { useSos } from '../../context/SosContext';
 import { colors, radius, spacing } from '../../theme/tokens';
+import { formatTimeDisplay } from '../../types/attendance';
 
 export default function AlertsTabScreen() {
   const { alerts, openSosModal } = useSos();
+  const { trackingGaps } = useAttendance();
+
+  const hasAnyAlerts = alerts.length > 0 || trackingGaps.length > 0;
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -29,50 +34,80 @@ export default function AlertsTabScreen() {
         </View>
       </Pressable>
 
-      {alerts.length === 0 ? (
+      {!hasAnyAlerts ? (
         <EmptyState
           Icon={BellOff}
           title="No alerts yet"
-          description="Emergency SOS dispatches and system alerts will appear here."
+          description="Emergency SOS dispatches and device offline/shutdown alerts will appear here."
         />
       ) : (
-        <View style={styles.listSection}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>SOS History</Text>
-            <Text style={styles.sectionCount}>{alerts.length}</Text>
-          </View>
-
-          <View style={styles.listStack}>
-            {alerts.map((alert) => (
-              <View key={String(alert.sos_id)} style={styles.alertCard}>
-                <View style={styles.alertTop}>
-                  <View style={styles.catBadge}>
-                    <Text style={styles.catText}>{alert.category.toUpperCase()}</Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.syncPill,
-                      alert.synced ? styles.syncPillOk : styles.syncPillPending,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.syncText,
-                        { color: alert.synced ? colors.success : colors.accent },
-                      ]}
-                    >
-                      {alert.synced ? 'Sent' : 'Queued'}
+        <>
+          {trackingGaps.length > 0 && (
+            <View style={styles.listSection}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Shutdown / Signal Gaps</Text>
+                <Text style={styles.sectionCount}>{trackingGaps.length}</Text>
+              </View>
+              <View style={styles.listStack}>
+                {trackingGaps.map((gap) => (
+                  <View key={gap.id} style={styles.gapAlertCard}>
+                    <View style={styles.alertTop}>
+                      <View style={styles.gapBadge}>
+                        <AlertTriangle size={12} color={colors.accent} strokeWidth={2.2} />
+                        <Text style={styles.gapBadgeText}>OFFLINE / SHUTDOWN GAP</Text>
+                      </View>
+                      <Text style={styles.gapDurText}>{gap.durationMinutes} min</Text>
+                    </View>
+                    <Text style={styles.alertNote}>
+                      Tracking paused from {formatTimeDisplay(gap.startedAt)} to{' '}
+                      {formatTimeDisplay(gap.resumedAt)} while timed in.
                     </Text>
                   </View>
-                </View>
-
-                {Boolean(alert.note) && <Text style={styles.alertNote}>{alert.note}</Text>}
-
-                <Text style={styles.alertTime}>{alert.triggered_at}</Text>
+                ))}
               </View>
-            ))}
-          </View>
-        </View>
+            </View>
+          )}
+
+          {alerts.length > 0 && (
+            <View style={styles.listSection}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>SOS History</Text>
+                <Text style={styles.sectionCount}>{alerts.length}</Text>
+              </View>
+
+              <View style={styles.listStack}>
+                {alerts.map((alert) => (
+                  <View key={String(alert.sos_id)} style={styles.alertCard}>
+                    <View style={styles.alertTop}>
+                      <View style={styles.catBadge}>
+                        <Text style={styles.catText}>{alert.category.toUpperCase()}</Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.syncPill,
+                          alert.synced ? styles.syncPillOk : styles.syncPillPending,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.syncText,
+                            { color: alert.synced ? colors.success : colors.accent },
+                          ]}
+                        >
+                          {alert.synced ? 'Sent' : 'Queued'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {Boolean(alert.note) && <Text style={styles.alertNote}>{alert.note}</Text>}
+
+                    <Text style={styles.alertTime}>{alert.triggered_at}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+        </>
       )}
     </ScrollView>
   );
@@ -195,6 +230,37 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: colors.inkMuted,
+    fontVariant: ['tabular-nums'],
+  },
+  gapAlertCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    padding: spacing.lg,
+    gap: 8,
+  },
+  gapBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.sm,
+    backgroundColor: colors.accentTint,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+  },
+  gapBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    color: colors.accent,
+  },
+  gapDurText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.accent,
     fontVariant: ['tabular-nums'],
   },
 });

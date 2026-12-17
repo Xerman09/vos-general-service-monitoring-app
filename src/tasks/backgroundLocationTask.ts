@@ -13,6 +13,7 @@ import {
   getLocalDateTimeString,
   haversineMeters,
   type MovementPoint,
+  type TrackingGapEvent,
 } from '../types/attendance';
 
 export const BACKGROUND_GPS_TASK = 'VOS_BACKGROUND_GPS_TRACKING';
@@ -22,6 +23,7 @@ const MIN_MOVEMENT_METERS = 10;
 const MAX_ACCEPTED_ACCURACY_METERS = 35;
 const MAX_REALISTIC_SPEED_MPS = 55;
 const MIN_POINT_INTERVAL_MS = 5000;
+export const GAP_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes without heartbeat => shutdown/offline gap
 
 export interface ActiveShiftMeta {
   userId: number;
@@ -59,6 +61,49 @@ export async function clearActiveShiftMeta(): Promise<void> {
 }
 
 /**
+ * Records a lightweight local heartbeat while timed in and detects any gap >= 10 minutes
+ * (caused by phone shutdown, dead battery, or app force-stop).
+ */
+export async function recordHeartbeatAndDetectGap(
+  userId: number,
+  logDate: string,
+  logId: number,
+  nowMs = Date.now()
+): Promise<{ gaps: TrackingGapEvent[]; newGap: TrackingGapEvent | null }> {
+  const cached = await loadCachedAttendance(userId, logDate);
+  if (!cached?.log || cached.log.time_out) {
+    return { gaps: cached?.gaps ?? [], newGap: null };
+  }
+
+  const existingGaps = Array.isArray(cached.gaps) ? cached.gaps : [];
+  const prevHeartbeat = cached.lastHeartbeatAt ?? null;
+  let newGap: TrackingGapEvent | null = null;
+  let updatedGaps = existingGaps;
+
+  if (prevHeartbeat && nowMs - prevHeartbeat >= GAP_THRESHOLD_MS) {
+    const durationMinutes = Math.max(1, Math.round((nowMs - prevHeartbeat) / 60000));
+    newGap = {
+      id: `gap-${prevHeartbeat}-${nowMs}`,
+      logId,
+      startedAt: getLocalDateTimeString(new Date(prevHeartbeat)),
+      resumedAt: getLocalDateTimeString(new Date(nowMs)),
+      durationMinutes,
+      reason: 'DEVICE_OFFLINE_OR_SHUTDOWN',
+    };
+    updatedGaps = [...existingGaps, newGap];
+  }
+
+  await saveCachedAttendance(userId, logDate, {
+    ...cached,
+    gaps: updatedGaps,
+    lastHeartbeatAt: nowMs,
+    updatedAt: nowMs,
+  });
+
+  return { gaps: updatedGaps, newGap };
+}
+
+/**
  * Global background task registered at app startup.
  * Runs even when the phone screen is locked or the app is in the background.
  */
@@ -81,6 +126,13 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(BACKGROUND_GPS_TASK)) {
     }
 
     const activeLogId = cached.log.log_id;
+    // Update heartbeat and detect any prior shutdown/offline gap
+    const { gaps: updatedGaps } = await recordHeartbeatAndDetectGap(
+      meta.userId,
+      meta.logDate,
+      activeLogId
+    );
+
     let lastLat = meta.lastLat;
     let lastLng = meta.lastLng;
     let lastTime = meta.lastTime;
@@ -177,6 +229,8 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(BACKGROUND_GPS_TASK)) {
     await saveCachedAttendance(meta.userId, meta.logDate, {
       log: cached.log,
       trail: [...cached.trail, ...newTrailPoints],
+      gaps: updatedGaps,
+      lastHeartbeatAt: Date.now(),
       updatedAt: Date.now(),
     });
 

@@ -10,6 +10,7 @@ import React, {
 import { AppState } from 'react-native';
 
 import {
+  recordHeartbeatAndDetectGap,
   startBackgroundGpsService,
   stopBackgroundGpsService,
 } from '../tasks/backgroundLocationTask';
@@ -42,6 +43,7 @@ import {
   type AttendanceLog,
   type GpsCoordinate,
   type MovementPoint,
+  type TrackingGapEvent,
 } from '../types/attendance';
 import { useAuth } from './AuthContext';
 import { useOffline } from './OfflineContext';
@@ -53,6 +55,7 @@ const MAX_REALISTIC_SPEED_MPS = 55;
 const MIN_POINT_INTERVAL_MS = 5000;
 const BATCH_FLUSH_SIZE = 5;
 const BATCH_FLUSH_INTERVAL_MS = 30000;
+const HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000; // 2-minute local heartbeat while timed in
 
 interface QueuedPoint extends GpsBatchPoint {
   tempId: string;
@@ -70,6 +73,7 @@ interface AttendanceContextValue {
   actionError: string | null;
   currentCoords: GpsCoordinate | null;
   movementTrail: MovementPoint[];
+  trackingGaps: TrackingGapEvent[];
   totalDistanceMeters: number;
   pendingSyncCount: number;
   refreshToday: () => Promise<void>;
@@ -131,6 +135,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   const [actionError, setActionError] = useState<string | null>(null);
   const [currentCoords, setCurrentCoords] = useState<GpsCoordinate | null>(null);
   const [movementTrail, setMovementTrail] = useState<MovementPoint[]>([]);
+  const [trackingGaps, setTrackingGaps] = useState<TrackingGapEvent[]>([]);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
 
   const watcherRef = useRef<WatchHandle | null>(null);
@@ -147,17 +152,21 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   const isTimedIn = Boolean(todayLog?.time_in && !todayLog?.time_out);
   const isCompletedToday = Boolean(todayLog?.time_in && todayLog?.time_out);
 
-  // Persist local snapshot whenever todayLog or movementTrail changes
+  // Persist local snapshot whenever todayLog, movementTrail, or trackingGaps changes
   useEffect(() => {
     if (!session) return;
     if (!todayLog && movementTrail.length === 0) return;
     const today = getLocalDateString();
-    saveCachedAttendance(session.user.user_id, today, {
-      log: todayLog,
-      trail: movementTrail,
-      updatedAt: Date.now(),
+    loadCachedAttendance(session.user.user_id, today).then((existing) => {
+      saveCachedAttendance(session.user.user_id, today, {
+        log: todayLog,
+        trail: movementTrail,
+        gaps: trackingGaps,
+        lastHeartbeatAt: existing?.lastHeartbeatAt ?? (isTimedIn ? Date.now() : null),
+        updatedAt: Date.now(),
+      });
     });
-  }, [session, todayLog, movementTrail]);
+  }, [session, todayLog, movementTrail, trackingGaps, isTimedIn]);
 
   const flushPendingQueue = useCallback(async () => {
     if (!session || isFlushingRef.current || pendingQueueRef.current.length === 0) {
@@ -254,6 +263,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       setTodayLog(null);
       setRawHistory([]);
       setMovementTrail([]);
+      setTrackingGaps([]);
       return;
     }
 
@@ -270,6 +280,15 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     if (cached) {
       setTodayLog(cached.log);
       setMovementTrail(cached.trail);
+      setTrackingGaps(Array.isArray(cached.gaps) ? cached.gaps : []);
+      if (cached.log?.time_in && !cached.log?.time_out) {
+        const { gaps } = await recordHeartbeatAndDetectGap(
+          session.user.user_id,
+          today,
+          cached.log.log_id
+        );
+        setTrackingGaps(gaps);
+      }
       const last = cached.trail[cached.trail.length - 1];
       if (last) {
         lastTrackedRef.current = {
@@ -330,6 +349,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       setTodayLog(null);
       setRawHistory([]);
       setMovementTrail([]);
+      setTrackingGaps([]);
       setCurrentCoords(null);
       setGpsWarning(null);
       setActionError(null);
@@ -338,29 +358,51 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
     refreshToday();
   }, [session, syncVersion, refreshToday, stopTracking]);
 
-  // Reload trail from AsyncStorage when returning from locked screen / background
+  // Reload trail & check for shutdown/offline gaps when returning from locked screen / reboot
   useEffect(() => {
-    if (!session || !isTimedIn) return;
+    if (!session || !isTimedIn || !todayLog) return;
+    const today = todayLog.log_date || getLocalDateString();
+
+    const runHeartbeat = async () => {
+      const { gaps } = await recordHeartbeatAndDetectGap(
+        session.user.user_id,
+        today,
+        todayLog.log_id
+      );
+      setTrackingGaps(gaps);
+    };
+
+    // Periodic 2-minute heartbeat while app is open & timed in
+    const hbTimer = setInterval(runHeartbeat, HEARTBEAT_INTERVAL_MS);
+
     const sub = AppState.addEventListener('change', async (nextState) => {
       if (nextState === 'active') {
-        const today = getLocalDateString();
+        await runHeartbeat();
         const cached = await loadCachedAttendance(session.user.user_id, today);
-        if (cached && cached.trail.length > 0) {
-          setMovementTrail(cached.trail);
-          const last = cached.trail[cached.trail.length - 1];
-          if (last) {
-            lastTrackedRef.current = {
-              lat: last.latitude,
-              lng: last.longitude,
-              time: Date.now(),
-            };
+        if (cached) {
+          if (cached.trail.length > 0) {
+            setMovementTrail(cached.trail);
+            const last = cached.trail[cached.trail.length - 1];
+            if (last) {
+              lastTrackedRef.current = {
+                lat: last.latitude,
+                lng: last.longitude,
+                time: Date.now(),
+              };
+            }
+          }
+          if (Array.isArray(cached.gaps)) {
+            setTrackingGaps(cached.gaps);
           }
         }
         refreshPendingCount();
       }
     });
-    return () => sub.remove();
-  }, [session, isTimedIn, refreshPendingCount]);
+    return () => {
+      clearInterval(hbTimer);
+      sub.remove();
+    };
+  }, [session, isTimedIn, todayLog, refreshPendingCount]);
 
   const startTrackingForLog = useCallback(
     async (logId: number) => {
@@ -759,6 +801,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       actionError,
       currentCoords,
       movementTrail,
+      trackingGaps,
       totalDistanceMeters,
       pendingSyncCount,
       refreshToday,
@@ -778,6 +821,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       actionError,
       currentCoords,
       movementTrail,
+      trackingGaps,
       totalDistanceMeters,
       pendingSyncCount,
       refreshToday,
