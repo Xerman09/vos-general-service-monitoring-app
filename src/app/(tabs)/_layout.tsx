@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   Pressable,
   StyleSheet,
@@ -24,8 +23,8 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '../../components/AppHeader';
+import { AppLoader } from '../../components/AppLoader';
 import { SideDrawer } from '../../components/SideDrawer';
-import { VosLogo } from '../../components/VosLogo';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
@@ -71,12 +70,7 @@ export default function TabsLayout() {
   const isWideWeb = Platform.OS === 'web' && width > 560;
 
   if (isHydrating) {
-    return (
-      <View style={styles.splashContainer}>
-        <VosLogo size={54} variant="mark" tone="dark" />
-        <ActivityIndicator size="small" color={colors.accent} style={styles.splashSpinner} />
-      </View>
-    );
+    return <AppLoader />;
   }
 
   if (!session) {
