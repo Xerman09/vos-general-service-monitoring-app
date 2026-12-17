@@ -134,13 +134,11 @@ export default function LoginScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Top Brand Row — Clean, Left-Aligned */}
+            {/* Top Brand Header — Centered */}
             <View style={styles.brandRow}>
-              <VosLogo size={38} variant="mark" tone="dark" />
-              <View>
-                <Text style={styles.brandName}>VOS</Text>
-                <Text style={styles.brandSub}>General Service Monitoring</Text>
-              </View>
+              <VosLogo size={46} variant="mark" tone="dark" />
+              <Text style={styles.brandName}>VOS</Text>
+              <Text style={styles.brandSub}>General Service Monitoring</Text>
             </View>
 
             {/* Main Editorial Form Area */}
@@ -341,26 +339,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   brandRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 6,
   },
   brandName: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
     color: colors.ink,
+    marginTop: 4,
   },
   brandSub: {
     fontSize: 12,
     color: colors.inkMuted,
-    marginTop: 1,
   },
   formArea: {
     paddingVertical: spacing.xl,
     gap: 20,
   },
   headingBlock: {
+    alignItems: 'center',
     gap: 8,
     marginBottom: 8,
   },
@@ -369,11 +367,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -1,
     color: colors.ink,
+    textAlign: 'center',
   },
   subheading: {
     fontSize: 15,
     lineHeight: 22,
     color: colors.inkSecondary,
+    textAlign: 'center',
   },
   fieldGroup: {
     gap: 8,
@@ -482,6 +482,7 @@ const styles = StyleSheet.create({
   footer: {
     fontSize: 12,
     color: colors.inkMuted,
+    textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
 });
