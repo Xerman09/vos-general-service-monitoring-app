@@ -24,8 +24,8 @@ import { useActivities } from '../../context/ActivityContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { radius, spacing, type ThemeColors } from '../../theme/tokens';
-import { formatTimeDisplay, getLocalDateString } from '../../types/attendance';
+import { cardElevation, radius, spacing, type ThemeColors } from '../../theme/tokens';
+import { formatTimeDisplay } from '../../types/attendance';
 import { getUserFullName } from '../../types/user';
 
 function formatLiveClock(date: Date): string {
@@ -34,7 +34,15 @@ function formatLiveClock(date: Date): string {
   const s = String(date.getSeconds()).padStart(2, '0');
   const suffix = h >= 12 ? 'PM' : 'AM';
   const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${String(h12).padStart(2, '0')}:${m}:${s} ${suffix}`;
+  return `${h12}:${m}:${s} ${suffix}`;
+}
+
+function formatFriendlyDate(date: Date): string {
+  return date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 export default function HomeTabScreen() {
@@ -72,62 +80,52 @@ export default function HomeTabScreen() {
 
   const { user } = session;
   const fullName = getUserFullName(user);
-  const todayDate = getLocalDateString(now);
 
   const shiftLabel = isTimedIn
-    ? 'ON DUTY · GPS ACTIVE'
+    ? 'On duty'
     : isCompletedToday
-      ? 'SHIFT COMPLETED'
-      : 'NOT TIMED IN';
+      ? 'Shift ended'
+      : 'Off duty';
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-      {/* Employee Header Strip */}
+      {/* Clean Employee Greeting */}
       <View style={styles.greetingRow}>
         <View style={styles.greetingText}>
-          <Text style={styles.kicker}>EMPLOYEE</Text>
           <Text style={styles.name}>{fullName}</Text>
           <Text style={styles.meta}>{user.user_position || user.role}</Text>
         </View>
         <Pressable
           onPress={refreshToday}
           disabled={isLoading}
+          hitSlop={10}
           style={({ pressed }) => [styles.refreshBtn, pressed && styles.refreshBtnPressed]}
           accessibilityLabel="Refresh attendance"
         >
           {isLoading ? (
             <ActivityIndicator size="small" color={colors.accent} />
           ) : (
-            <RefreshCw size={17} color={colors.inkSecondary} strokeWidth={2} />
+            <RefreshCw size={18} color={colors.inkSecondary} strokeWidth={1.85} />
           )}
         </Pressable>
       </View>
 
-      {/* Main Attendance Instrument Card (Executive Navy Hero) */}
+      {/* Attendance Sheet — Clean, Borderless Elevation */}
       <View style={styles.heroCard}>
         <View style={styles.cardTopRow}>
-          <View>
-            <Text style={styles.dateLabel}>{todayDate}</Text>
-            <Text style={styles.liveClock}>{formatLiveClock(now)}</Text>
-          </View>
-          <View
-            style={[
-              styles.statusPill,
-              isTimedIn && styles.statusPillActive,
-              isCompletedToday && styles.statusPillDone,
-            ]}
-          >
+          <Text style={styles.dateLabel}>{formatFriendlyDate(now)}</Text>
+          <View style={styles.statusInline}>
             <View
               style={[
                 styles.statusDot,
-                isTimedIn && { backgroundColor: colors.accent },
+                isTimedIn && { backgroundColor: colors.success },
                 isCompletedToday && { backgroundColor: colors.inkMuted },
               ]}
             />
             <Text
               style={[
-                styles.statusPillText,
-                isTimedIn && { color: colors.ink },
+                styles.statusText,
+                isTimedIn && { color: colors.success },
               ]}
             >
               {shiftLabel}
@@ -135,44 +133,48 @@ export default function HomeTabScreen() {
           </View>
         </View>
 
-        {/* Time In / Time Out Readout */}
-        <View style={styles.punchGrid}>
+        <Text style={styles.liveClock}>{formatLiveClock(now)}</Text>
+
+        <View style={styles.divider} />
+
+        {/* Clean 2-Column Punch Readout (directly on sheet, no nested box) */}
+        <View style={styles.punchRow}>
           <View style={styles.punchCell}>
-            <Text style={styles.punchLabel}>TIME IN</Text>
+            <Text style={styles.punchLabel}>Time in</Text>
             <Text style={styles.punchValue}>{formatTimeDisplay(todayLog?.time_in)}</Text>
           </View>
           <View style={styles.punchDivider} />
           <View style={styles.punchCell}>
-            <Text style={styles.punchLabel}>TIME OUT</Text>
+            <Text style={styles.punchLabel}>Time out</Text>
             <Text style={styles.punchValue}>{formatTimeDisplay(todayLog?.time_out)}</Text>
           </View>
         </View>
 
-        {/* GPS Requirement / Warning Banner */}
+        {/* GPS Warning */}
         {gpsWarning && (
           <View style={styles.warningBox}>
-            <MapPin size={17} color={colors.danger} strokeWidth={2} />
+            <MapPin size={16} color={colors.danger} strokeWidth={2} />
             <View style={styles.warningBody}>
-              <Text style={styles.warningTitle}>GPS Required</Text>
+              <Text style={styles.warningTitle}>GPS required</Text>
               <Text style={styles.warningText}>{gpsWarning}</Text>
             </View>
-            <Pressable onPress={retryGps} style={styles.retryChip}>
-              <Text style={styles.retryChipText}>Check GPS</Text>
+            <Pressable onPress={retryGps} hitSlop={6} style={styles.retryChip}>
+              <Text style={styles.retryChipText}>Retry</Text>
             </Pressable>
           </View>
         )}
 
         {actionError && (
           <View style={styles.warningBox}>
-            <AlertCircle size={17} color={colors.danger} strokeWidth={2} />
+            <AlertCircle size={16} color={colors.danger} strokeWidth={2} />
             <View style={styles.warningBody}>
-              <Text style={styles.warningTitle}>Sync Error</Text>
+              <Text style={styles.warningTitle}>Sync issue</Text>
               <Text style={styles.warningText}>{actionError}</Text>
             </View>
           </View>
         )}
 
-        {/* Primary Action Button */}
+        {/* Primary Action */}
         {!isTimedIn && !isCompletedToday && (
           <View style={styles.actionBlock}>
             <Pressable
@@ -180,67 +182,65 @@ export default function HomeTabScreen() {
               disabled={isPunching}
               style={({ pressed }) => [
                 styles.primaryBtn,
-                pressed && !isPunching && styles.primaryBtnPressed,
+                pressed && !isPunching && styles.btnPressed,
                 isPunching && styles.btnDisabled,
               ]}
               accessibilityRole="button"
               accessibilityLabel="Time In"
             >
               {isPunching ? (
-                <ActivityIndicator size="small" color={colors.ground} />
+                <ActivityIndicator size="small" color={colors.inkOnBrand} />
               ) : (
                 <>
-                  <LocateFixed size={18} color={colors.ground} strokeWidth={2.2} />
+                  <LocateFixed size={18} color={colors.inkOnBrand} strokeWidth={2.1} />
                   <Text style={styles.primaryBtnText}>Time In</Text>
                 </>
               )}
             </Pressable>
             <Text style={styles.gpsNotice}>
-              GPS must be turned ON to Time In and remains active until Time Out.
+              Location stays active while you are timed in.
             </Text>
           </View>
         )}
 
         {isTimedIn && (
-          <View style={styles.actionBlock}>
-            <Pressable
-              onPress={timeOut}
-              disabled={isPunching}
-              style={({ pressed }) => [
-                styles.timeOutBtn,
-                pressed && !isPunching && styles.timeOutBtnPressed,
-                isPunching && styles.btnDisabled,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Time Out"
-            >
-              {isPunching ? (
-                <ActivityIndicator size="small" color={colors.inkOnBrand} />
-              ) : (
-                <>
-                  <LogOut size={18} color={colors.inkOnBrand} strokeWidth={2.2} />
-                  <Text style={styles.timeOutBtnText}>Time Out</Text>
-                </>
-              )}
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={timeOut}
+            disabled={isPunching}
+            style={({ pressed }) => [
+              styles.timeOutBtn,
+              pressed && !isPunching && styles.btnPressed,
+              isPunching && styles.btnDisabled,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Time Out"
+          >
+            {isPunching ? (
+              <ActivityIndicator size="small" color={colors.inkOnBrand} />
+            ) : (
+              <>
+                <LogOut size={17} color={colors.inkOnBrand} strokeWidth={2.1} />
+                <Text style={styles.timeOutBtnText}>Time Out</Text>
+              </>
+            )}
+          </Pressable>
         )}
 
         {isCompletedToday && todayLog && (
           <View style={styles.completedBar}>
-            <CheckCircle2 size={17} color={colors.accent} strokeWidth={2} />
+            <CheckCircle2 size={16} color={colors.success} strokeWidth={2} />
             <Text style={styles.completedText}>
-              Shift completed ({todayLog.status} · {todayLog.approve_status})
+              Shift completed · {todayLog.status}
             </Text>
           </View>
         )}
       </View>
 
-      {/* Live GPS Movement Status Card (visible when timed in or has points today) */}
+      {/* Live GPS Strip — Single Elevated Surface, Hairline Dividers */}
       {(isTimedIn || movementTrail.length > 0) && (
         <Pressable
           onPress={() => router.replace('/monitor')}
-          style={({ pressed }) => [styles.gpsCard, pressed && styles.gpsCardPressed]}
+          style={({ pressed }) => [styles.gpsCard, pressed && { opacity: 0.88 }]}
         >
           <View style={styles.gpsHeader}>
             <View style={styles.gpsTitleRow}>
@@ -251,363 +251,310 @@ export default function HomeTabScreen() {
                 ]}
               />
               <Text style={styles.gpsTitle}>
-                {gpsActive ? 'Live GPS Tracking Active' : 'Today’s GPS Trail'}
+                {gpsActive ? 'Live GPS tracking' : 'Today’s GPS trail'}
               </Text>
             </View>
             <View style={styles.gpsViewLink}>
-              <Text style={styles.gpsViewText}>Trail</Text>
-              <ChevronRight size={14} color={colors.accent} strokeWidth={2.2} />
+              <Text style={styles.gpsViewText}>Open map</Text>
+              <ChevronRight size={15} color={colors.accent} strokeWidth={2} />
             </View>
           </View>
 
           <View style={styles.gpsStatsRow}>
             <View style={styles.gpsStat}>
-              <Text style={styles.gpsStatLabel}>POINTS</Text>
               <Text style={styles.gpsStatValue}>{movementTrail.length}</Text>
+              <Text style={styles.gpsStatLabel}>Points</Text>
             </View>
+            <View style={styles.statSep} />
             <View style={styles.gpsStat}>
-              <Text style={styles.gpsStatLabel}>MOVEMENT</Text>
               <Text style={styles.gpsStatValue}>
                 {totalDistanceMeters >= 1000
                   ? `${(totalDistanceMeters / 1000).toFixed(2)} km`
                   : `${totalDistanceMeters} m`}
               </Text>
+              <Text style={styles.gpsStatLabel}>Distance</Text>
             </View>
+            <View style={styles.statSep} />
             <View style={styles.gpsStat}>
-              <Text style={styles.gpsStatLabel}>ACCURACY</Text>
               <Text style={styles.gpsStatValue}>
                 {currentCoords?.accuracy ? `±${Math.round(currentCoords.accuracy)}m` : '—'}
               </Text>
+              <Text style={styles.gpsStatLabel}>Accuracy</Text>
             </View>
           </View>
-
-          {currentCoords && (
-            <Text style={styles.coordsLine}>
-              {currentCoords.latitude.toFixed(6)}, {currentCoords.longitude.toFixed(6)}
-            </Text>
-          )}
         </Pressable>
       )}
 
-      {/* Logged Activities Feed */}
+      {/* Logged Tasks & Activities */}
       <ActivityFeed activities={activities} />
 
-      {/* Attendance Log History (with per-day activities) */}
+      {/* Attendance Log History */}
       <AttendanceHistory logs={attendanceHistory} activities={activities} />
     </ScrollView>
   );
 }
 
-const createStyles = (colors: ThemeColors, _isDark: boolean) =>
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
   StyleSheet.create({
-  container: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    maxWidth: 640,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  greetingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  greetingText: {
-    flex: 1,
-  },
-  kicker: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-    color: colors.inkMuted,
-  },
-  name: {
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-    color: colors.ink,
-    marginTop: 2,
-  },
-  meta: {
-    fontSize: 12,
-    color: colors.inkSecondary,
-    marginTop: 2,
-    fontVariant: ['tabular-nums'],
-  },
-  refreshBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  refreshBtnPressed: {
-    backgroundColor: colors.surfaceSubtle,
-  },
-  heroCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.lg,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  dateLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    color: colors.inkMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  liveClock: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.9,
-    color: colors.ink,
-    marginTop: 2,
-    fontVariant: ['tabular-nums'],
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  statusPillActive: {
-    borderColor: colors.accentBorder,
-    backgroundColor: colors.accentTint,
-  },
-  statusPillDone: {
-    backgroundColor: colors.surfaceElevated,
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: colors.inkMuted,
-  },
-  statusPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.7,
-    color: colors.inkSecondary,
-  },
-  punchGrid: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfaceInput,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 14,
-  },
-  punchCell: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-  },
-  punchDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: colors.border,
-  },
-  punchLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-    color: colors.inkMuted,
-  },
-  punchValue: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  warningBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    padding: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    backgroundColor: colors.dangerTint,
-  },
-  warningBody: {
-    flex: 1,
-  },
-  warningTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.danger,
-  },
-  warningText: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.ink,
-    marginTop: 2,
-  },
-  retryChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
-    backgroundColor: colors.ink,
-    alignSelf: 'center',
-  },
-  retryChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.ground,
-  },
-  actionBlock: {
-    gap: 10,
-  },
-  primaryBtn: {
-    height: 52,
-    borderRadius: radius.md,
-    backgroundColor: colors.ink,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  primaryBtnPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.99 }],
-  },
-  primaryBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.ground,
-  },
-  timeOutBtn: {
-    height: 50,
-    borderRadius: radius.md,
-    backgroundColor: colors.dangerSolid,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  timeOutBtnPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  timeOutBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.inkOnBrand,
-  },
-  btnDisabled: {
-    opacity: 0.65,
-  },
-  gpsNotice: {
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.inkMuted,
-    textAlign: 'center',
-  },
-  completedBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 11,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceInput,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  completedText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.ink,
-  },
-  gpsCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  gpsCardPressed: {
-    backgroundColor: colors.ground,
-  },
-  gpsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  gpsTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  gpsLiveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  gpsTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  gpsViewLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  gpsViewText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.accent,
-  },
-  gpsStatsRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  gpsStat: {
-    flex: 1,
-    backgroundColor: colors.ground,
-    borderRadius: radius.sm,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  gpsStatLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.9,
-    color: colors.inkMuted,
-  },
-  gpsStatValue: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.ink,
-    marginTop: 3,
-    fontVariant: ['tabular-nums'],
-  },
-  coordsLine: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkMuted,
-    fontVariant: ['tabular-nums'],
-  },
-});
+    container: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.xs,
+      paddingBottom: spacing.xl,
+      gap: 20,
+      maxWidth: 640,
+      width: '100%',
+      alignSelf: 'center',
+    },
+    greetingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    greetingText: {
+      flex: 1,
+    },
+    name: {
+      fontSize: 22,
+      fontWeight: '600',
+      letterSpacing: -0.4,
+      color: colors.ink,
+    },
+    meta: {
+      fontSize: 13,
+      color: colors.inkSecondary,
+      marginTop: 2,
+    },
+    refreshBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    refreshBtnPressed: {
+      backgroundColor: colors.surfaceSubtle,
+    },
+    heroCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.xl,
+      padding: 20,
+      gap: 16,
+      ...cardElevation(isDark),
+    },
+    cardTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    dateLabel: {
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.inkSecondary,
+    },
+    statusInline: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    statusDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: colors.inkMuted,
+    },
+    statusText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.inkSecondary,
+    },
+    liveClock: {
+      fontSize: 34,
+      fontWeight: '600',
+      letterSpacing: -1,
+      color: colors.ink,
+      fontVariant: ['tabular-nums'],
+      marginTop: -6,
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.borderStrong,
+    },
+    punchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    punchCell: {
+      flex: 1,
+      gap: 3,
+    },
+    punchDivider: {
+      width: StyleSheet.hairlineWidth,
+      height: 32,
+      backgroundColor: colors.borderStrong,
+      marginHorizontal: spacing.lg,
+    },
+    punchLabel: {
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.inkMuted,
+    },
+    punchValue: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: colors.ink,
+      fontVariant: ['tabular-nums'],
+    },
+    warningBox: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      padding: 12,
+      borderRadius: radius.md,
+      backgroundColor: colors.dangerTint,
+    },
+    warningBody: {
+      flex: 1,
+    },
+    warningTitle: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.danger,
+    },
+    warningText: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.ink,
+      marginTop: 2,
+    },
+    retryChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: radius.pill,
+      backgroundColor: colors.dangerSolid,
+      alignSelf: 'center',
+    },
+    retryChipText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.inkOnBrand,
+    },
+    actionBlock: {
+      gap: 8,
+    },
+    primaryBtn: {
+      height: 50,
+      borderRadius: radius.md,
+      backgroundColor: isDark ? colors.brandMuted : colors.brand,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    primaryBtnText: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.inkOnBrand,
+    },
+    timeOutBtn: {
+      height: 50,
+      borderRadius: radius.md,
+      backgroundColor: colors.dangerSolid,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    timeOutBtnText: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.inkOnBrand,
+    },
+    btnPressed: {
+      opacity: 0.88,
+      transform: [{ scale: 0.99 }],
+    },
+    btnDisabled: {
+      opacity: 0.6,
+    },
+    gpsNotice: {
+      fontSize: 12,
+      color: colors.inkMuted,
+      textAlign: 'center',
+    },
+    completedBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 7,
+      paddingVertical: 10,
+      borderRadius: radius.md,
+      backgroundColor: colors.successTint,
+    },
+    completedText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.success,
+    },
+    gpsCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.xl,
+      padding: 18,
+      gap: 14,
+      ...cardElevation(isDark),
+    },
+    gpsHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    gpsTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    gpsLiveDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+    },
+    gpsTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.ink,
+    },
+    gpsViewLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+    },
+    gpsViewText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.accent,
+    },
+    gpsStatsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    gpsStat: {
+      flex: 1,
+      gap: 2,
+    },
+    statSep: {
+      width: StyleSheet.hairlineWidth,
+      height: 28,
+      backgroundColor: colors.borderStrong,
+      marginHorizontal: spacing.md,
+    },
+    gpsStatValue: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: colors.ink,
+      fontVariant: ['tabular-nums'],
+    },
+    gpsStatLabel: {
+      fontSize: 12,
+      color: colors.inkMuted,
+    },
+  });

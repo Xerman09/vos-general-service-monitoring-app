@@ -13,15 +13,11 @@ import {
 } from 'react-native';
 import {
   AlertCircle,
-  ArrowRight,
-  Briefcase,
   CalendarClock,
   Camera,
   CheckCircle2,
-  Circle,
   Image as ImageIcon,
   Trash2,
-  User,
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -31,7 +27,7 @@ import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { requireActiveGpsFix } from '../../services/locationService';
-import { radius, spacing, type ThemeColors } from '../../theme/tokens';
+import { cardElevation, radius, spacing, type ThemeColors } from '../../theme/tokens';
 import type { ActivityAttachmentDraft, ActivityStatus } from '../../types/activity';
 import { getLocalDateString, getLocalDateTimeString } from '../../types/attendance';
 
@@ -55,8 +51,8 @@ export default function AddActivityScreen() {
   const { session } = useAuth();
   const { todayLog, currentCoords } = useAttendance();
   const { addActivity } = useActivities();
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [name, setName] = useState('');
   const [requestedBy, setRequestedBy] = useState('');
@@ -145,7 +141,7 @@ export default function AddActivityScreen() {
     setSuccessNote(null);
 
     if (!name.trim()) {
-      setFormError('Task / Activity name is required.');
+      setFormError('Task name is required.');
       return;
     }
     if (!requestedBy.trim()) {
@@ -153,7 +149,7 @@ export default function AddActivityScreen() {
       return;
     }
     if (status === 'completed' && attachments.length === 0) {
-      setFormError('At least one photo attachment is required to mark a task complete.');
+      setFormError('Attach at least one photo to mark a task complete.');
       return;
     }
 
@@ -202,7 +198,7 @@ export default function AddActivityScreen() {
           ? 'Task scheduled.'
           : status === 'completed'
             ? 'Task logged as completed.'
-            : 'Task saved as pending.'
+            : 'Task saved.'
       );
     } finally {
       setSubmitting(false);
@@ -219,591 +215,488 @@ export default function AddActivityScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerBlock}>
-          <Text style={styles.title}>New task</Text>
-          <Text style={styles.subtitle}>
-            Log or schedule a service task. Attach photos to mark it complete.
-          </Text>
-        </View>
-
         {successNote && (
           <View style={styles.successBanner}>
-            <CheckCircle2 size={18} color={colors.success} strokeWidth={2} />
+            <CheckCircle2 size={17} color={colors.success} strokeWidth={2} />
             <Text style={styles.successText}>{successNote}</Text>
-            <Pressable onPress={() => router.replace('/')} style={styles.viewBtn}>
+            <Pressable onPress={() => router.replace('/')} hitSlop={8}>
               <Text style={styles.viewBtnText}>View</Text>
             </Pressable>
           </View>
         )}
 
-        <View style={styles.formSection}>
-          {/* 1. Task / Activity Name */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Task name</Text>
-            <View
-              style={[
-                styles.inputShell,
-                focusedField === 'name' && styles.inputShellFocused,
-              ]}
-            >
-              <Briefcase
-                size={16}
-                color={focusedField === 'name' ? colors.ink : colors.inkMuted}
-                strokeWidth={1.9}
-              />
-              <TextInput
-                style={styles.inputInner}
-                value={name}
-                onChangeText={(t) => {
-                  setName(t);
-                  if (formError) setFormError(null);
-                }}
-                placeholder="e.g. Generator oil inspection"
-                placeholderTextColor={colors.inkMuted}
-                onFocus={() => setFocusedField('name')}
-                onBlur={() => setFocusedField(null)}
-                editable={!submitting}
-              />
-            </View>
+        {/* Primary Grouped Input Sheet */}
+        <View style={styles.groupedSheet}>
+          <View style={styles.sheetField}>
+            <Text style={styles.fieldLabel}>Task name</Text>
+            <TextInput
+              style={styles.sheetInput}
+              value={name}
+              onChangeText={(t) => {
+                setName(t);
+                if (formError) setFormError(null);
+              }}
+              placeholder="e.g. Generator oil inspection"
+              placeholderTextColor={colors.inkMuted}
+              onFocus={() => setFocusedField('name')}
+              onBlur={() => setFocusedField(null)}
+              editable={!submitting}
+            />
           </View>
 
-          {/* 2. Requested By */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Requested by</Text>
-            <View
-              style={[
-                styles.inputShell,
-                focusedField === 'requestedBy' && styles.inputShellFocused,
-              ]}
-            >
-              <User
-                size={16}
-                color={focusedField === 'requestedBy' ? colors.ink : colors.inkMuted}
-                strokeWidth={1.9}
-              />
-              <TextInput
-                style={styles.inputInner}
-                value={requestedBy}
-                onChangeText={(t) => {
-                  setRequestedBy(t);
-                  if (formError) setFormError(null);
-                }}
-                placeholder="Name or department"
-                placeholderTextColor={colors.inkMuted}
-                onFocus={() => setFocusedField('requestedBy')}
-                onBlur={() => setFocusedField(null)}
-                editable={!submitting}
-              />
-            </View>
+          <View style={styles.sheetDivider} />
+
+          <View style={styles.sheetField}>
+            <Text style={styles.fieldLabel}>Requested by</Text>
+            <TextInput
+              style={styles.sheetInput}
+              value={requestedBy}
+              onChangeText={(t) => {
+                setRequestedBy(t);
+                if (formError) setFormError(null);
+              }}
+              placeholder="Name or department"
+              placeholderTextColor={colors.inkMuted}
+              onFocus={() => setFocusedField('requestedBy')}
+              onBlur={() => setFocusedField(null)}
+              editable={!submitting}
+            />
           </View>
 
-          {/* 3. Schedule (Optional) */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Schedule</Text>
-            <View style={styles.chipRow}>
-              {(
-                [
-                  { id: 'none', label: 'None' },
-                  { id: 'today', label: 'Today' },
-                  { id: 'tomorrow', label: 'Tomorrow' },
-                  { id: 'custom', label: 'Custom' },
-                ] as { id: SchedulePreset; label: string }[]
-              ).map((opt) => {
-                const active = schedulePreset === opt.id;
-                return (
-                  <Pressable
-                    key={opt.id}
-                    onPress={() => selectSchedulePreset(opt.id)}
-                    style={[styles.chip, active && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+          <View style={styles.sheetDivider} />
 
-            {schedulePreset !== 'none' && (
-              <View
-                style={[
-                  styles.inputShell,
-                  focusedField === 'schedule' && styles.inputShellFocused,
-                ]}
-              >
-                <CalendarClock
-                  size={16}
-                  color={focusedField === 'schedule' ? colors.ink : colors.accent}
-                  strokeWidth={1.9}
-                />
-                <TextInput
-                  style={[styles.inputInner, styles.tabular]}
-                  value={scheduledFor}
-                  onChangeText={setScheduledFor}
-                  placeholder="YYYY-MM-DD HH:mm"
-                  placeholderTextColor={colors.inkMuted}
-                  onFocus={() => setFocusedField('schedule')}
-                  onBlur={() => setFocusedField(null)}
-                  editable={!submitting}
-                />
-              </View>
-            )}
+          <View style={styles.sheetField}>
+            <Text style={styles.fieldLabel}>Notes</Text>
+            <TextInput
+              style={styles.sheetTextArea}
+              value={description}
+              onChangeText={setDescription}
+              placeholder="Work details, observations, or remarks..."
+              placeholderTextColor={colors.inkMuted}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+              onFocus={() => setFocusedField('description')}
+              onBlur={() => setFocusedField(null)}
+              editable={!submitting}
+            />
           </View>
+        </View>
 
-          {/* 4. Description */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Notes</Text>
-            <View
-              style={[
-                styles.textAreaShell,
-                focusedField === 'description' && styles.inputShellFocused,
-              ]}
-            >
-              <TextInput
-                style={styles.textAreaInner}
-                value={description}
-                onChangeText={setDescription}
-                placeholder="Work details, instructions, or remarks..."
-                placeholderTextColor={colors.inkMuted}
-                multiline
-                numberOfLines={3}
-                textAlignVertical="top"
-                onFocus={() => setFocusedField('description')}
-                onBlur={() => setFocusedField(null)}
-                editable={!submitting}
-              />
-            </View>
-          </View>
-
-          {/* 5. Initial Task Status */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Status</Text>
-            <View style={styles.statusRow}>
-              <Pressable
-                onPress={() => {
-                  setStatus('pending');
-                  setFormError(null);
-                }}
-                style={[styles.statusOption, status === 'pending' && styles.statusOptionPending]}
-              >
-                <Circle
-                  size={15}
-                  color={status === 'pending' ? colors.accent : colors.inkMuted}
-                  strokeWidth={2.2}
-                />
-                <Text
-                  style={[
-                    styles.statusOptionText,
-                    status === 'pending' && { color: colors.accent },
-                  ]}
-                >
-                  Pending
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  setStatus('completed');
-                  setFormError(null);
-                }}
-                style={[
-                  styles.statusOption,
-                  status === 'completed' && styles.statusOptionDone,
-                ]}
-              >
-                <CheckCircle2
-                  size={15}
-                  color={status === 'completed' ? colors.success : colors.inkMuted}
-                  strokeWidth={2.2}
-                />
-                <Text
-                  style={[
-                    styles.statusOptionText,
-                    status === 'completed' && { color: colors.success },
-                  ]}
-                >
-                  Completed
-                </Text>
-              </Pressable>
-            </View>
-            {status === 'completed' && attachments.length === 0 && (
-              <Text style={styles.proofHint}>
-                Photo attachment is required to mark this task as completed.
-              </Text>
-            )}
-          </View>
-
-          {/* 6. Multiple Attachments */}
-          <View style={styles.fieldGroup}>
-            <View style={styles.labelRow}>
-              <Text style={styles.label}>
-                Photos {status === 'completed' ? '(required)' : '(optional)'}
-              </Text>
-              {attachments.length > 0 && (
-                <Text style={styles.attachCount}>{attachments.length} selected</Text>
-              )}
-            </View>
-
-            {attachments.length > 0 && (
-              <View style={styles.attachmentList}>
-                {attachments.map((item, index) => (
-                  <View key={`${item.uri}-${index}`} style={styles.attachmentPreview}>
-                    <Image source={{ uri: item.uri }} style={styles.thumb} />
-                    <View style={styles.attachmentMeta}>
-                      <Text style={styles.attachmentName} numberOfLines={1}>
-                        {item.fileName}
-                      </Text>
-                      <Text style={styles.attachmentSub}>Photo #{index + 1}</Text>
-                    </View>
-                    <Pressable
-                      onPress={() => removeAttachment(index)}
-                      hitSlop={10}
-                      style={styles.removeBtn}
-                      accessibilityLabel={`Remove ${item.fileName}`}
-                    >
-                      <Trash2 size={16} color={colors.danger} strokeWidth={2} />
-                    </Pressable>
-                  </View>
-                ))}
-              </View>
-            )}
-
-            {attachments.length < 10 && (
-              <View style={styles.attachButtonsRow}>
-                {Platform.OS !== 'web' && (
-                  <Pressable
-                    onPress={captureFromCamera}
-                    style={({ pressed }) => [styles.attachBtn, pressed && styles.attachBtnPressed]}
-                  >
-                    <Camera size={17} color={colors.ink} strokeWidth={2} />
-                    <Text style={styles.attachBtnText}>Camera</Text>
-                  </Pressable>
-                )}
+        {/* Schedule — Native Segmented Control */}
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionLabel}>Schedule</Text>
+          <View style={styles.segmentedTrack}>
+            {(
+              [
+                { id: 'none', label: 'None' },
+                { id: 'today', label: 'Today' },
+                { id: 'tomorrow', label: 'Tomorrow' },
+                { id: 'custom', label: 'Custom' },
+              ] as { id: SchedulePreset; label: string }[]
+            ).map((opt) => {
+              const active = schedulePreset === opt.id;
+              return (
                 <Pressable
-                  onPress={pickFromGallery}
-                  style={({ pressed }) => [styles.attachBtn, pressed && styles.attachBtnPressed]}
+                  key={opt.id}
+                  onPress={() => selectSchedulePreset(opt.id)}
+                  style={[styles.segment, active && styles.segmentActive]}
                 >
-                  <ImageIcon size={17} color={colors.ink} strokeWidth={2} />
-                  <Text style={styles.attachBtnText}>
-                    {attachments.length > 0 ? 'Add More Photos' : 'Choose Photos'}
+                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                    {opt.label}
                   </Text>
                 </Pressable>
-              </View>
+              );
+            })}
+          </View>
+
+          {schedulePreset !== 'none' && (
+            <View
+              style={[
+                styles.scheduleInputRow,
+                focusedField === 'schedule' && styles.scheduleInputFocused,
+              ]}
+            >
+              <CalendarClock size={16} color={colors.accent} strokeWidth={1.9} />
+              <TextInput
+                style={[styles.sheetInput, styles.tabular]}
+                value={scheduledFor}
+                onChangeText={setScheduledFor}
+                placeholder="YYYY-MM-DD HH:mm"
+                placeholderTextColor={colors.inkMuted}
+                onFocus={() => setFocusedField('schedule')}
+                onBlur={() => setFocusedField(null)}
+                editable={!submitting}
+              />
+            </View>
+          )}
+        </View>
+
+        {/* Status — Native Segmented Control */}
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionLabel}>Status</Text>
+          <View style={styles.segmentedTrack}>
+            <Pressable
+              onPress={() => {
+                setStatus('pending');
+                setFormError(null);
+              }}
+              style={[styles.segment, status === 'pending' && styles.segmentActive]}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  status === 'pending' && styles.segmentTextActive,
+                ]}
+              >
+                Pending
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                setStatus('completed');
+                setFormError(null);
+              }}
+              style={[styles.segment, status === 'completed' && styles.segmentActive]}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  status === 'completed' && styles.segmentTextActive,
+                ]}
+              >
+                Completed
+              </Text>
+            </Pressable>
+          </View>
+          {status === 'completed' && attachments.length === 0 && (
+            <Text style={styles.proofHint}>
+              At least one photo is required to mark this task completed.
+            </Text>
+          )}
+        </View>
+
+        {/* Photos */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.labelRow}>
+            <Text style={styles.sectionLabel}>
+              Photos {status === 'completed' ? '· Required' : ''}
+            </Text>
+            {attachments.length > 0 && (
+              <Text style={styles.attachCount}>{attachments.length} selected</Text>
             )}
           </View>
 
-          {formError && (
-            <View style={styles.errorBox}>
-              <AlertCircle size={16} color={colors.danger} strokeWidth={2} />
-              <Text style={styles.errorText}>{formError}</Text>
+          {attachments.length > 0 && (
+            <View style={styles.attachmentSheet}>
+              {attachments.map((item, index) => (
+                <View
+                  key={`${item.uri}-${index}`}
+                  style={[
+                    styles.attachmentRow,
+                    index < attachments.length - 1 && styles.sheetDividerBottom,
+                  ]}
+                >
+                  <Image source={{ uri: item.uri }} style={styles.thumb} />
+                  <View style={styles.attachmentMeta}>
+                    <Text style={styles.attachmentName} numberOfLines={1}>
+                      {item.fileName}
+                    </Text>
+                    <Text style={styles.attachmentSub}>Photo {index + 1}</Text>
+                  </View>
+                  <Pressable
+                    onPress={() => removeAttachment(index)}
+                    hitSlop={10}
+                    style={styles.removeBtn}
+                    accessibilityLabel={`Remove ${item.fileName}`}
+                  >
+                    <Trash2 size={16} color={colors.danger} strokeWidth={1.9} />
+                  </Pressable>
+                </View>
+              ))}
             </View>
           )}
 
-          {/* Submit Button */}
-          <Pressable
-            onPress={handleSubmit}
-            disabled={submitting}
-            style={({ pressed }) => [
-              styles.submitBtn,
-              pressed && !submitting && styles.submitBtnPressed,
-              submitting && styles.submitBtnDisabled,
-            ]}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color={colors.ground} />
-            ) : (
-              <>
-                <Text style={styles.submitBtnText}>
-                  {schedulePreset !== 'none' ? 'Schedule task' : 'Save task'}
+          {attachments.length < 10 && (
+            <View style={styles.attachButtonsRow}>
+              {Platform.OS !== 'web' && (
+                <Pressable
+                  onPress={captureFromCamera}
+                  style={({ pressed }) => [styles.attachBtn, pressed && { opacity: 0.8 }]}
+                >
+                  <Camera size={17} color={colors.accent} strokeWidth={1.9} />
+                  <Text style={styles.attachBtnText}>Camera</Text>
+                </Pressable>
+              )}
+              <Pressable
+                onPress={pickFromGallery}
+                style={({ pressed }) => [styles.attachBtn, pressed && { opacity: 0.8 }]}
+              >
+                <ImageIcon size={17} color={colors.accent} strokeWidth={1.9} />
+                <Text style={styles.attachBtnText}>
+                  {attachments.length > 0 ? 'Add more photos' : 'Choose photos'}
                 </Text>
-                <ArrowRight size={17} color={colors.ground} strokeWidth={2.2} />
-              </>
-            )}
-          </Pressable>
+              </Pressable>
+            </View>
+          )}
         </View>
+
+        {formError && (
+          <View style={styles.errorBox}>
+            <AlertCircle size={16} color={colors.danger} strokeWidth={2} />
+            <Text style={styles.errorText}>{formError}</Text>
+          </View>
+        )}
+
+        <Pressable
+          onPress={handleSubmit}
+          disabled={submitting}
+          style={({ pressed }) => [
+            styles.submitBtn,
+            pressed && !submitting && styles.submitBtnPressed,
+            submitting && styles.submitBtnDisabled,
+          ]}
+        >
+          {submitting ? (
+            <ActivityIndicator size="small" color={colors.inkOnBrand} />
+          ) : (
+            <Text style={styles.submitBtnText}>
+              {schedulePreset !== 'none' ? 'Schedule task' : 'Save task'}
+            </Text>
+          )}
+        </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
   StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  container: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xl,
-    gap: spacing.lg,
-  },
-  headerBlock: {
-    gap: 3,
-  },
-  kicker: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-    color: colors.accent,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '800',
-    letterSpacing: -0.6,
-    color: colors.ink,
-  },
-  subtitle: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.inkSecondary,
-    marginTop: 2,
-  },
-  successBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: colors.successTint,
-  },
-  successText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.success,
-  },
-  viewBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  viewBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  formSection: {
-    gap: 18,
-  },
-  fieldGroup: {
-    gap: 8,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.inkSecondary,
-  },
-  attachCount: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.accent,
-    fontVariant: ['tabular-nums'],
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceInput,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipActive: {
-    backgroundColor: colors.accentTint,
-    borderColor: colors.accentBorder,
-  },
-  chipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.inkSecondary,
-  },
-  chipTextActive: {
-    color: colors.accent,
-    fontWeight: '700',
-  },
-  statusRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  statusOption: {
-    flex: 1,
-    height: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceInput,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  statusOptionPending: {
-    borderColor: colors.accentBorder,
-    backgroundColor: colors.accentTint,
-  },
-  statusOptionDone: {
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: colors.successTint,
-  },
-  statusOptionText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.inkSecondary,
-  },
-  proofHint: {
-    fontSize: 11,
-    color: colors.accent,
-  },
-  inputShell: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    height: 50,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-  },
-  inputShellFocused: {
-    borderColor: colors.ink,
-    backgroundColor: colors.surfaceElevated,
-  },
-  inputInner: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.ink,
-    paddingVertical: 0,
-  },
-  tabular: {
-    fontVariant: ['tabular-nums'],
-  },
-  textAreaShell: {
-    minHeight: 92,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  textAreaInner: {
-    flex: 1,
-    minHeight: 64,
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.ink,
-  },
-  attachmentList: {
-    gap: 8,
-  },
-  attachButtonsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  attachBtn: {
-    flex: 1,
-    height: 48,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surfaceInput,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  attachBtnPressed: {
-    backgroundColor: colors.surfaceElevated,
-  },
-  attachBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.ink,
-  },
-  attachmentPreview: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 10,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceInput,
-  },
-  thumb: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceSubtle,
-  },
-  attachmentMeta: {
-    flex: 1,
-  },
-  attachmentName: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.ink,
-  },
-  attachmentSub: {
-    fontSize: 11,
-    color: colors.success,
-    marginTop: 2,
-  },
-  removeBtn: {
-    padding: 6,
-  },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    backgroundColor: colors.dangerTint,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.danger,
-  },
-  submitBtn: {
-    height: 54,
-    borderRadius: radius.md,
-    backgroundColor: colors.ink,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  submitBtnPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.99 }],
-  },
-  submitBtnDisabled: {
-    opacity: 0.65,
-  },
-  submitBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.1,
-    color: colors.ground,
-  },
-});
+    flex: {
+      flex: 1,
+    },
+    container: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.xs,
+      paddingBottom: spacing.xl,
+      gap: 20,
+      maxWidth: 640,
+      width: '100%',
+      alignSelf: 'center',
+    },
+    successBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: radius.md,
+      backgroundColor: colors.successTint,
+    },
+    successText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.success,
+    },
+    viewBtnText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.accent,
+    },
+    groupedSheet: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.xl,
+      overflow: 'hidden',
+      ...cardElevation(isDark),
+    },
+    sheetField: {
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      gap: 4,
+    },
+    sheetDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.borderStrong,
+      marginLeft: 16,
+    },
+    sheetDividerBottom: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.borderStrong,
+    },
+    fieldLabel: {
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.inkMuted,
+    },
+    sheetInput: {
+      flex: 1,
+      fontSize: 15,
+      color: colors.ink,
+      paddingVertical: 4,
+    },
+    sheetTextArea: {
+      minHeight: 68,
+      fontSize: 15,
+      lineHeight: 21,
+      color: colors.ink,
+      paddingVertical: 4,
+    },
+    sectionBlock: {
+      gap: 8,
+    },
+    labelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    sectionLabel: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.inkSecondary,
+      paddingHorizontal: 2,
+    },
+    attachCount: {
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.inkMuted,
+      fontVariant: ['tabular-nums'],
+    },
+    segmentedTrack: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceSubtle,
+      borderRadius: radius.md,
+      padding: 3,
+    },
+    segment: {
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    segmentActive: {
+      backgroundColor: colors.surface,
+      ...cardElevation(isDark),
+    },
+    segmentText: {
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.inkSecondary,
+    },
+    segmentTextActive: {
+      color: colors.ink,
+      fontWeight: '600',
+    },
+    scheduleInputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      height: 48,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 14,
+      ...cardElevation(isDark),
+    },
+    scheduleInputFocused: {
+      borderWidth: 1,
+      borderColor: colors.accent,
+    },
+    tabular: {
+      fontVariant: ['tabular-nums'],
+    },
+    proofHint: {
+      fontSize: 12,
+      color: colors.inkMuted,
+      paddingHorizontal: 2,
+    },
+    attachmentSheet: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      overflow: 'hidden',
+      ...cardElevation(isDark),
+    },
+    attachmentRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      padding: 10,
+    },
+    thumb: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surfaceSubtle,
+    },
+    attachmentMeta: {
+      flex: 1,
+    },
+    attachmentName: {
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.ink,
+    },
+    attachmentSub: {
+      fontSize: 11,
+      color: colors.inkMuted,
+      marginTop: 2,
+    },
+    removeBtn: {
+      padding: 6,
+    },
+    attachButtonsRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    attachBtn: {
+      flex: 1,
+      height: 46,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      ...cardElevation(isDark),
+    },
+    attachBtnText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.accent,
+    },
+    errorBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      padding: 12,
+      borderRadius: radius.md,
+      backgroundColor: colors.dangerTint,
+    },
+    errorText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.danger,
+    },
+    submitBtn: {
+      height: 52,
+      borderRadius: radius.md,
+      backgroundColor: isDark ? colors.brandMuted : colors.brand,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 4,
+    },
+    submitBtnPressed: {
+      opacity: 0.88,
+      transform: [{ scale: 0.99 }],
+    },
+    submitBtnDisabled: {
+      opacity: 0.6,
+    },
+    submitBtnText: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.inkOnBrand,
+    },
+  });

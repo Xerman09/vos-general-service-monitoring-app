@@ -1,3 +1,5 @@
+import { Platform, type ViewStyle } from 'react-native';
+
 export type ThemeMode = 'dark' | 'light';
 
 export interface ThemeColors {
@@ -31,34 +33,37 @@ export interface ThemeColors {
   dangerBorder: string;
   success: string;
   successTint: string;
+  warning: string;
+  warningTint: string;
 }
 
 export const darkColors: ThemeColors = {
-  // Deep Midnight Navy Layered Surfaces
-  backdrop: '#040B16',
-  ground: '#071426',
-  surface: '#0E2038',
-  surfaceElevated: '#132947',
-  surfaceInput: '#09172B',
-  surfaceSubtle: '#112540',
-  surfacePressed: '#19355B',
+  // Deep Midnight Navy — calm, low-glare layered surfaces
+  backdrop: '#030912',
+  ground: '#081426',
+  surface: '#0F2038',
+  surfaceElevated: '#152B4A',
+  surfaceInput: '#0B192E',
+  surfaceSubtle: '#132742',
+  surfacePressed: '#1A3459',
 
-  border: 'rgba(148, 179, 219, 0.14)',
-  borderStrong: 'rgba(148, 179, 219, 0.28)',
-  borderFocus: '#3B82F6',
+  border: 'rgba(148, 179, 219, 0.10)',
+  borderStrong: 'rgba(148, 179, 219, 0.20)',
+  borderFocus: '#60A5FA',
 
   brand: '#0B1F3A',
-  brandElevated: '#132947',
-  brandPressed: '#1D4ED8',
-  brandMuted: '#2563EB',
-  brandTint: 'rgba(37, 99, 235, 0.16)',
-  brandBorder: 'rgba(148, 179, 219, 0.16)',
+  brandElevated: '#152C4C',
+  brandPressed: '#1E40AF',
+  brandMuted: '#3B82F6',
+  brandTint: 'rgba(59, 130, 246, 0.14)',
+  brandBorder: 'rgba(96, 165, 250, 0.24)',
 
-  accent: '#E5A93C',
-  accentTint: 'rgba(229, 169, 60, 0.14)',
-  accentBorder: 'rgba(229, 169, 60, 0.34)',
+  // Restrained Cobalt Blue primary accent (replaces noisy amber)
+  accent: '#60A5FA',
+  accentTint: 'rgba(59, 130, 246, 0.14)',
+  accentBorder: 'rgba(96, 165, 250, 0.28)',
 
-  ink: '#F1F5F9',
+  ink: '#F8FAFC',
   inkSecondary: '#94A3B8',
   inkMuted: '#64748B',
   inkOnBrand: '#F8FAFC',
@@ -66,52 +71,83 @@ export const darkColors: ThemeColors = {
 
   danger: '#F87171',
   dangerSolid: '#DC2626',
-  dangerTint: 'rgba(220, 38, 38, 0.16)',
-  dangerBorder: 'rgba(248, 113, 113, 0.32)',
+  dangerTint: 'rgba(220, 38, 38, 0.14)',
+  dangerBorder: 'rgba(248, 113, 113, 0.24)',
+
   success: '#34D399',
   successTint: 'rgba(16, 185, 129, 0.14)',
+
+  warning: '#FBBF24',
+  warningTint: 'rgba(245, 158, 11, 0.14)',
 };
 
 export const lightColors: ThemeColors = {
-  // Crisp Architectural Platinum + Executive Navy Accents
-  backdrop: '#E2E8F0',
-  ground: '#F4F6FA',
+  // Pure Neutral Light + Deep Executive Navy Ink & Cobalt Accent
+  backdrop: '#E5EAF2',
+  ground: '#F5F7FA',
   surface: '#FFFFFF',
-  surfaceElevated: '#EDF2F8',
-  surfaceInput: '#F8FAFC',
-  surfaceSubtle: '#E8EEF6',
-  surfacePressed: '#DCE5F1',
+  surfaceElevated: '#F1F5F9',
+  surfaceInput: '#F1F4F9',
+  surfaceSubtle: '#ECEFF5',
+  surfacePressed: '#E2E8F0',
 
-  border: '#DCE3EE',
-  borderStrong: '#B8C5D9',
-  borderFocus: '#0B1F3A',
+  border: 'rgba(15, 23, 42, 0.07)',
+  borderStrong: 'rgba(15, 23, 42, 0.14)',
+  borderFocus: '#1E3A8A',
 
   brand: '#0B1F3A',
-  brandElevated: '#132947',
+  brandElevated: '#132D52',
   brandPressed: '#071426',
   brandMuted: '#1D4ED8',
-  brandTint: '#E8F0FE',
-  brandBorder: '#1E3A5F',
+  brandTint: '#EFF6FF',
+  brandBorder: '#BFDBFE',
 
-  accent: '#B45309',
-  accentTint: '#FEF3C7',
-  accentBorder: '#FCD34D',
+  // Clean Executive Blue accent
+  accent: '#1D4ED8',
+  accentTint: '#EFF6FF',
+  accentBorder: '#BFDBFE',
 
-  ink: '#0B1F3A',
+  ink: '#0F172A',
   inkSecondary: '#475569',
-  inkMuted: '#64748B',
-  inkOnBrand: '#F8FAFC',
+  inkMuted: '#8492A6',
+  inkOnBrand: '#FFFFFF',
   inkOnBrandMuted: '#CBD5E1',
 
-  danger: '#B91C1C',
+  danger: '#DC2626',
   dangerSolid: '#DC2626',
   dangerTint: '#FEF2F2',
   dangerBorder: '#FECACA',
-  success: '#15803D',
-  successTint: '#ECFDF3',
+
+  success: '#16A34A',
+  successTint: '#F0FDF4',
+
+  warning: '#D97706',
+  warningTint: '#FFFBEB',
 };
 
-// Default export kept for static fallbacks
+export function cardElevation(isDark: boolean): ViewStyle {
+  if (isDark) {
+    return {
+      borderWidth: 1,
+      borderColor: 'rgba(148, 179, 219, 0.09)',
+    };
+  }
+  return Platform.select<ViewStyle>({
+    ios: {
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 10,
+    },
+    android: {
+      elevation: 2,
+    },
+    default: {
+      boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05), 0 6px 18px rgba(15, 23, 42, 0.04)',
+    },
+  })!;
+}
+
 export const colors = darkColors;
 
 export const spacing = {

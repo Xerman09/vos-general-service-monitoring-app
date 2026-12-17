@@ -50,7 +50,7 @@ const NAV_ITEMS: DrawerNavItem[] = [
   { label: 'Profile', href: '/profile', Icon: User },
 ];
 
-const DRAWER_WIDTH = 296;
+const DRAWER_WIDTH = 288;
 
 export function SideDrawer({ visible, onClose }: SideDrawerProps) {
   const { session, signOut } = useAuth();
@@ -113,83 +113,80 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
 
         <Animated.View style={[styles.panel, { transform: [{ translateX }] }]}>
           <SafeAreaView style={styles.panelSafe} edges={['top', 'bottom']}>
-            {/* Brand Header */}
-            <View style={styles.brandRow}>
-              <VosLogo size={32} variant="lockup" tone={isDark ? 'dark' : 'light'} />
-              <Pressable
-                onPress={onClose}
-                hitSlop={10}
-                style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
-                accessibilityLabel="Close menu"
-              >
-                <X size={19} color={colors.inkSecondary} strokeWidth={2} />
-              </Pressable>
-            </View>
-
-            {/* Signed-in Employee Summary */}
-            <View style={styles.userCard}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{initials}</Text>
+            <View>
+              {/* Brand Header */}
+              <View style={styles.brandRow}>
+                <VosLogo size={30} variant="lockup" tone={isDark ? 'dark' : 'light'} />
+                <Pressable
+                  onPress={onClose}
+                  hitSlop={10}
+                  style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
+                  accessibilityLabel="Close menu"
+                >
+                  <X size={19} color={colors.inkSecondary} strokeWidth={1.9} />
+                </Pressable>
               </View>
-              <View style={styles.userInfo}>
-                <Text style={styles.userName} numberOfLines={1}>
-                  {fullName}
-                </Text>
-                <Text style={styles.userPosition} numberOfLines={1}>
-                  {user.user_position || user.role}
-                </Text>
-                <Text style={styles.userEmail} numberOfLines={1}>
-                  {user.user_email}
-                </Text>
+
+              {/* Signed-in Employee Summary */}
+              <View style={styles.userBlock}>
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>{initials}</Text>
+                </View>
+                <View style={styles.userInfo}>
+                  <Text style={styles.userName} numberOfLines={1}>
+                    {fullName}
+                  </Text>
+                  <Text style={styles.userPosition} numberOfLines={1}>
+                    {user.user_position || user.role}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Navigation Links */}
+              <View style={styles.navSection}>
+                {NAV_ITEMS.map(({ label, href, Icon }) => {
+                  const isActive =
+                    href === '/'
+                      ? pathname === '/' || pathname === '/index'
+                      : pathname === href;
+
+                  return (
+                    <Pressable
+                      key={href}
+                      onPress={() => handleNavigate(href)}
+                      style={({ pressed }) => [
+                        styles.navItem,
+                        isActive && styles.navItemActive,
+                        pressed && !isActive && styles.navItemPressed,
+                      ]}
+                    >
+                      <Icon
+                        size={18}
+                        color={isActive ? colors.accent : colors.inkSecondary}
+                        strokeWidth={isActive ? 2.1 : 1.8}
+                      />
+                      <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
 
-            {/* Navigation Links */}
-            <View style={styles.navSection}>
-              <Text style={styles.navHeading}>NAVIGATION</Text>
-              {NAV_ITEMS.map(({ label, href, Icon }) => {
-                const isActive =
-                  href === '/'
-                    ? pathname === '/' || pathname === '/index'
-                    : pathname === href;
-
-                return (
-                  <Pressable
-                    key={href}
-                    onPress={() => handleNavigate(href)}
-                    style={({ pressed }) => [
-                      styles.navItem,
-                      isActive && styles.navItemActive,
-                      pressed && !isActive && styles.navItemPressed,
-                    ]}
-                  >
-                    {isActive && <View style={styles.activeRail} />}
-                    <Icon
-                      size={18}
-                      color={isActive ? colors.accent : colors.inkSecondary}
-                      strokeWidth={2}
-                    />
-                    <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Bottom Footer */}
+            {/* Bottom Utility Rows */}
             <View style={styles.footer}>
               <Pressable
                 onPress={toggleTheme}
-                style={({ pressed }) => [styles.utilityBtn, pressed && { opacity: 0.85 }]}
+                style={({ pressed }) => [styles.footerRow, pressed && styles.navItemPressed]}
               >
                 {isDark ? (
-                  <Sun size={16} color={colors.accent} strokeWidth={2} />
+                  <Sun size={17} color={colors.inkSecondary} strokeWidth={1.8} />
                 ) : (
-                  <Moon size={16} color={colors.ink} strokeWidth={2} />
+                  <Moon size={17} color={colors.inkSecondary} strokeWidth={1.8} />
                 )}
-                <Text style={styles.utilityText}>
-                  {isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                <Text style={styles.footerRowText}>
+                  {isDark ? 'Light mode' : 'Dark mode'}
                 </Text>
               </Pressable>
 
@@ -197,30 +194,32 @@ export function SideDrawer({ visible, onClose }: SideDrawerProps) {
                 onPress={forceSync}
                 disabled={isSyncing}
                 style={({ pressed }) => [
-                  styles.utilityBtn,
-                  pressed && !isSyncing && { opacity: 0.85 },
-                  isSyncing && { opacity: 0.7 },
+                  styles.footerRow,
+                  pressed && !isSyncing && styles.navItemPressed,
+                  isSyncing && { opacity: 0.6 },
                 ]}
               >
                 {isSyncing ? (
-                  <ActivityIndicator size="small" color={colors.ink} />
+                  <ActivityIndicator size="small" color={colors.accent} />
                 ) : (
-                  <RefreshCw size={16} color={colors.ink} strokeWidth={2} />
+                  <RefreshCw size={17} color={colors.inkSecondary} strokeWidth={1.8} />
                 )}
-                <Text style={styles.utilityText}>
+                <Text style={styles.footerRowText}>
                   {isSyncing
                     ? 'Syncing...'
                     : pendingCount > 0
-                      ? `Force Sync (${pendingCount})`
-                      : 'Force Sync'}
+                      ? `Force sync (${pendingCount})`
+                      : 'Force sync'}
                 </Text>
               </Pressable>
 
+              <View style={styles.footerDivider} />
+
               <Pressable
                 onPress={handleSignOut}
-                style={({ pressed }) => [styles.signOutBtn, pressed && styles.signOutBtnPressed]}
+                style={({ pressed }) => [styles.footerRow, pressed && styles.navItemPressed]}
               >
-                <LogOut size={17} color={colors.danger} strokeWidth={2} />
+                <LogOut size={17} color={colors.danger} strokeWidth={1.8} />
                 <Text style={styles.signOutText}>Sign out</Text>
               </Pressable>
             </View>
@@ -243,7 +242,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       right: 0,
       bottom: 0,
       left: 0,
-      backgroundColor: isDark ? 'rgba(4, 11, 22, 0.62)' : 'rgba(11, 31, 58, 0.35)',
+      backgroundColor: isDark ? 'rgba(3, 9, 18, 0.65)' : 'rgba(15, 23, 42, 0.32)',
     },
     backdropPress: {
       flex: 1,
@@ -251,9 +250,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     panel: {
       width: DRAWER_WIDTH,
       height: '100%',
-      backgroundColor: isDark ? colors.brand : colors.surface,
-      borderRightWidth: 1,
-      borderRightColor: colors.border,
+      backgroundColor: colors.surface,
     },
     panelSafe: {
       flex: 1,
@@ -264,52 +261,48 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.md,
     },
     closeBtn: {
       width: 32,
       height: 32,
-      borderRadius: radius.sm,
+      borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
     },
     closeBtnPressed: {
-      backgroundColor: colors.surfaceElevated,
+      backgroundColor: colors.surfaceSubtle,
     },
-    userCard: {
+    userBlock: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      margin: spacing.lg,
-      padding: spacing.md,
-      borderRadius: radius.md,
-      backgroundColor: isDark ? colors.brandElevated : colors.ground,
-      borderWidth: 1,
-      borderColor: colors.border,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      marginBottom: spacing.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.borderStrong,
     },
     avatar: {
       width: 40,
       height: 40,
-      borderRadius: radius.sm,
-      backgroundColor: colors.brand,
-      borderWidth: 1,
-      borderColor: colors.brandBorder,
+      borderRadius: radius.pill,
+      backgroundColor: isDark ? colors.brandElevated : colors.brand,
       alignItems: 'center',
       justifyContent: 'center',
     },
     avatarText: {
       fontSize: 13,
-      fontWeight: '800',
-      color: isDark ? colors.accent : colors.inkOnBrand,
+      fontWeight: '700',
+      color: colors.inkOnBrand,
     },
     userInfo: {
       flex: 1,
     },
     userName: {
-      fontSize: 14,
-      fontWeight: '700',
+      fontSize: 15,
+      fontWeight: '600',
       color: colors.ink,
     },
     userPosition: {
@@ -317,23 +310,10 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       color: colors.inkSecondary,
       marginTop: 1,
     },
-    userEmail: {
-      fontSize: 11,
-      color: colors.inkMuted,
-      marginTop: 2,
-    },
     navSection: {
-      flex: 1,
       paddingHorizontal: spacing.md,
-      gap: 4,
-    },
-    navHeading: {
-      fontSize: 10,
-      fontWeight: '700',
-      letterSpacing: 1.2,
-      color: colors.inkMuted,
-      paddingHorizontal: spacing.sm,
-      marginBottom: 4,
+      paddingTop: spacing.xs,
+      gap: 2,
     },
     navItem: {
       flexDirection: 'row',
@@ -342,71 +322,51 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       paddingHorizontal: spacing.md,
       paddingVertical: 11,
       borderRadius: radius.md,
-      position: 'relative',
     },
     navItemActive: {
-      backgroundColor: colors.surfaceElevated,
+      backgroundColor: colors.accentTint,
     },
     navItemPressed: {
       backgroundColor: colors.surfaceSubtle,
     },
-    activeRail: {
-      position: 'absolute',
-      left: 0,
-      top: 8,
-      bottom: 8,
-      width: 3,
-      borderRadius: 2,
-      backgroundColor: colors.accent,
-    },
     navLabel: {
       fontSize: 14,
-      fontWeight: '600',
+      fontWeight: '500',
       color: colors.inkSecondary,
     },
     navLabelActive: {
-      color: colors.ink,
-      fontWeight: '700',
+      color: colors.accent,
+      fontWeight: '600',
     },
     footer: {
-      padding: spacing.lg,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-      gap: 10,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.borderStrong,
+      gap: 2,
     },
-    utilityBtn: {
+    footerRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      paddingVertical: 10,
+      gap: 12,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 11,
       borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.borderStrong,
-      backgroundColor: colors.surfaceElevated,
     },
-    utilityText: {
-      fontSize: 13,
-      fontWeight: '700',
+    footerRowText: {
+      fontSize: 14,
+      fontWeight: '500',
       color: colors.ink,
     },
-    signOutBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      paddingVertical: 10,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.dangerBorder,
-      backgroundColor: colors.dangerTint,
-    },
-    signOutBtnPressed: {
-      opacity: 0.85,
+    footerDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.borderStrong,
+      marginVertical: 4,
+      marginHorizontal: spacing.md,
     },
     signOutText: {
-      fontSize: 13,
-      fontWeight: '700',
+      fontSize: 14,
+      fontWeight: '500',
       color: colors.danger,
     },
   });

@@ -51,10 +51,10 @@ const BOTTOM_TABS: BottomTabConfig[] = [
 
 function getScreenTitle(pathname: string): string {
   if (pathname === '/monitor') return 'GPS Monitor';
-  if (pathname === '/create') return 'Add Activity';
+  if (pathname === '/create') return 'New Task';
   if (pathname === '/alerts') return 'Alerts';
   if (pathname === '/profile') return 'Profile';
-  return 'VOS Monitoring';
+  return 'VOS';
 }
 
 export default function TabsLayout() {
@@ -62,7 +62,7 @@ export default function TabsLayout() {
   const { isOnline, isServerReachable, isSyncing, pendingCount, forceSync } = useOffline();
   const { isTimedIn, gpsWarning, retryGps } = useAttendance();
   const { colors, isDark } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
   const { width } = useWindowDimensions();
@@ -94,26 +94,26 @@ export default function TabsLayout() {
             ]}
           >
             {!isOnline || !isServerReachable ? (
-              <WifiOff size={14} color={colors.accent} strokeWidth={2} />
+              <WifiOff size={14} color={colors.warning} strokeWidth={2} />
             ) : (
-              <CloudUpload size={14} color={colors.ink} strokeWidth={2} />
+              <CloudUpload size={14} color={colors.accent} strokeWidth={2} />
             )}
             <Text style={styles.syncBarText} numberOfLines={1}>
               {!isOnline
                 ? pendingCount > 0
-                  ? `Offline · ${pendingCount} queued for auto-sync`
+                  ? `Offline · ${pendingCount} queued`
                   : 'Offline · Saving locally'
                 : !isServerReachable
                   ? pendingCount > 0
-                    ? `Waiting for VOS server · ${pendingCount} queued`
-                    : 'VOS server unreachable · Saving locally'
+                    ? `Waiting for server · ${pendingCount} queued`
+                    : 'Server unreachable · Saving locally'
                   : isSyncing
-                    ? `Connected · Auto-syncing ${pendingCount} item${pendingCount === 1 ? '' : 's'}...`
-                    : `Connected · ${pendingCount} item${pendingCount === 1 ? '' : 's'} queued`}
+                    ? `Syncing ${pendingCount} item${pendingCount === 1 ? '' : 's'}...`
+                    : `${pendingCount} item${pendingCount === 1 ? '' : 's'} queued`}
             </Text>
             {!isSyncing && (
-              <Pressable onPress={forceSync} style={styles.syncNowBtn}>
-                <Text style={styles.syncNowText}>Force Sync</Text>
+              <Pressable onPress={forceSync} hitSlop={8} style={styles.syncNowBtn}>
+                <Text style={styles.syncNowText}>Sync</Text>
               </Pressable>
             )}
           </View>
@@ -121,11 +121,11 @@ export default function TabsLayout() {
 
         {isTimedIn && gpsWarning && (
           <View style={styles.gpsAlertBar}>
-            <AlertTriangle size={15} color={colors.danger} strokeWidth={2} />
+            <AlertTriangle size={14} color={colors.danger} strokeWidth={2} />
             <Text style={styles.gpsAlertText} numberOfLines={2}>
               {gpsWarning}
             </Text>
-            <Pressable onPress={retryGps} style={styles.gpsRetryBtn}>
+            <Pressable onPress={retryGps} hitSlop={8} style={styles.gpsRetryBtn}>
               <Text style={styles.gpsRetryText}>Retry</Text>
             </Pressable>
           </View>
@@ -147,7 +147,7 @@ export default function TabsLayout() {
           </Tabs>
         </View>
 
-        {/* 5-Button TikTok / Shopee-style Bottom Navigation Dock */}
+        {/* Clean 5-Button Bottom Navigation Dock */}
         <View style={styles.bottomBar}>
           {BOTTOM_TABS.map(({ name, href, label, Icon, isCenterAction }) => {
             const isActive =
@@ -165,11 +165,11 @@ export default function TabsLayout() {
                     pressed && { transform: [{ scale: 0.94 }] },
                   ]}
                   accessibilityRole="tab"
-                  accessibilityLabel="Add new activity"
+                  accessibilityLabel="Add new task"
                   accessibilityState={{ selected: isActive }}
                 >
                   <View style={[styles.centerButton, isActive && styles.centerButtonActive]}>
-                    <Plus size={22} color={colors.ground} strokeWidth={2.6} />
+                    <Plus size={20} color={colors.inkOnBrand} strokeWidth={2.4} />
                   </View>
                 </Pressable>
               );
@@ -184,11 +184,10 @@ export default function TabsLayout() {
                 accessibilityLabel={label}
                 accessibilityState={{ selected: isActive }}
               >
-                {isActive && <View style={styles.activeIndicator} />}
                 <Icon
                   size={20}
-                  color={isActive ? colors.ink : colors.inkMuted}
-                  strokeWidth={isActive ? 2.2 : 1.8}
+                  color={isActive ? colors.accent : colors.inkMuted}
+                  strokeWidth={isActive ? 2.2 : 1.75}
                 />
                 <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>
                   {label}
@@ -204,156 +203,130 @@ export default function TabsLayout() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
   StyleSheet.create({
-  outerBackdrop: {
-    flex: 1,
-    backgroundColor: colors.ground,
-  },
-  outerBackdropWide: {
-    backgroundColor: colors.backdrop,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-  },
-  shell: {
-    flex: 1,
-    width: '100%',
-    backgroundColor: colors.ground,
-  },
-  shellMobileFrame: {
-    maxWidth: 440,
-    maxHeight: 900,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    overflow: 'hidden',
-  },
-  splashContainer: {
-    flex: 1,
-    backgroundColor: colors.ground,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  splashSpinner: {
-    marginTop: spacing.lg,
-  },
-  contentWrap: {
-    flex: 1,
-    backgroundColor: colors.ground,
-  },
-  syncBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 7,
-    backgroundColor: colors.brandTint,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  syncBarOffline: {
-    backgroundColor: colors.accentTint,
-    borderBottomColor: colors.accentBorder,
-  },
-  syncBarText: {
-    flex: 1,
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  syncNowBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: radius.sm,
-    backgroundColor: colors.brandMuted,
-  },
-  syncNowText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.inkOnBrand,
-  },
-  gpsAlertBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 9,
-    backgroundColor: colors.dangerTint,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.dangerBorder,
-  },
-  gpsAlertText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.danger,
-  },
-  gpsRetryBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-    backgroundColor: colors.dangerSolid,
-  },
-  gpsRetryText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.inkOnBrand,
-  },
-  bottomBar: {
-    height: 70,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingHorizontal: spacing.sm,
-    paddingBottom: 6,
-    paddingTop: 4,
-  },
-  tabSlot: {
-    flex: 1,
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    position: 'relative',
-  },
-  tabLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkMuted,
-    letterSpacing: 0.2,
-    lineHeight: 14,
-  },
-  tabLabelActive: {
-    color: colors.ink,
-    fontWeight: '700',
-  },
-  activeIndicator: {
-    position: 'absolute',
-    top: -4,
-    width: 24,
-    height: 2.5,
-    borderRadius: 2,
-    backgroundColor: colors.accent,
-  },
-  centerSlot: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerButton: {
-    width: 48,
-    height: 36,
-    borderRadius: 11,
-    backgroundColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerButtonActive: {
-    backgroundColor: colors.accent,
-  },
-});
+    outerBackdrop: {
+      flex: 1,
+      backgroundColor: colors.ground,
+    },
+    outerBackdropWide: {
+      backgroundColor: colors.backdrop,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 16,
+    },
+    shell: {
+      flex: 1,
+      width: '100%',
+      backgroundColor: colors.ground,
+    },
+    shellMobileFrame: {
+      maxWidth: 430,
+      maxHeight: 880,
+      borderRadius: 28,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      overflow: 'hidden',
+    },
+    contentWrap: {
+      flex: 1,
+      backgroundColor: colors.ground,
+    },
+    syncBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: 8,
+      backgroundColor: colors.accentTint,
+    },
+    syncBarOffline: {
+      backgroundColor: colors.warningTint,
+    },
+    syncBarText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.ink,
+      fontVariant: ['tabular-nums'],
+    },
+    syncNowBtn: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+      backgroundColor: colors.brand,
+    },
+    syncNowText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.inkOnBrand,
+    },
+    gpsAlertBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: 9,
+      backgroundColor: colors.dangerTint,
+    },
+    gpsAlertText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.danger,
+    },
+    gpsRetryBtn: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+      backgroundColor: colors.dangerSolid,
+    },
+    gpsRetryText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.inkOnBrand,
+    },
+    bottomBar: {
+      height: 64,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-around',
+      backgroundColor: colors.surface,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.borderStrong,
+      paddingHorizontal: spacing.sm,
+    },
+    tabSlot: {
+      flex: 1,
+      height: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3,
+    },
+    tabLabel: {
+      fontSize: 11,
+      fontWeight: '500',
+      color: colors.inkMuted,
+      lineHeight: 14,
+    },
+    tabLabelActive: {
+      color: colors.accent,
+      fontWeight: '600',
+    },
+    centerSlot: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    centerButton: {
+      width: 44,
+      height: 34,
+      borderRadius: 12,
+      backgroundColor: isDark ? colors.brandMuted : colors.brand,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    centerButtonActive: {
+      backgroundColor: colors.accent,
+    },
+  });

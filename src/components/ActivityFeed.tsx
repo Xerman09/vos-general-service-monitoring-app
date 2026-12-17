@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import {
-  Calendar,
   CalendarClock,
   Camera,
   CheckCircle2,
@@ -23,7 +22,6 @@ import {
   Plus,
   RotateCcw,
   Trash2,
-  User,
   X,
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -31,7 +29,7 @@ import { router } from 'expo-router';
 
 import { useActivities } from '../context/ActivityContext';
 import { useTheme } from '../context/ThemeContext';
-import { radius, spacing, type ThemeColors } from '../theme/tokens';
+import { cardElevation, radius, spacing, type ThemeColors } from '../theme/tokens';
 import type {
   ActivityAttachment,
   ActivityAttachmentDraft,
@@ -58,7 +56,6 @@ function formatDayGroupLabel(dateStr: string): string {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
-    year: 'numeric',
   });
 }
 
@@ -68,13 +65,12 @@ interface ActivityFeedProps {
 
 export function ActivityFeed({ activities }: ActivityFeedProps) {
   const { setActivityStatus } = useActivities();
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [filter, setFilter] = useState<FeedFilter>('all');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Proof-of-completion modal state (required when completing a task without photos)
   const [completingTask, setCompletingTask] = useState<ServiceActivity | null>(null);
   const [proofPhotos, setProofPhotos] = useState<ActivityAttachmentDraft[]>([]);
   const [proofError, setProofError] = useState<string | null>(null);
@@ -145,7 +141,6 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
       return;
     }
 
-    // No attachment yet -> require at least 1 photo attachment before completing
     setCompletingTask(act);
     setProofPhotos([]);
     setProofError(null);
@@ -236,36 +231,27 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
     <View style={styles.section}>
       {/* Section Header */}
       <View style={styles.sectionHeader}>
-        <View style={styles.sectionLeft}>
-          <Text style={styles.sectionTitle}>Tasks & Activities</Text>
-          <View style={styles.countPill}>
-            <Text style={styles.countText}>{activities.length}</Text>
-          </View>
-        </View>
-
+        <Text style={styles.sectionTitle}>Tasks</Text>
         <Pressable
           onPress={() => router.replace('/create')}
-          style={({ pressed }) => [styles.addChip, pressed && styles.addChipPressed]}
+          hitSlop={8}
+          style={({ pressed }) => [styles.addLink, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
           accessibilityLabel="Add new task"
         >
-          <Plus size={13} color={colors.accent} strokeWidth={2.5} />
-          <Text style={styles.addChipText}>Add</Text>
+          <Plus size={15} color={colors.accent} strokeWidth={2.2} />
+          <Text style={styles.addLinkText}>New task</Text>
         </Pressable>
       </View>
 
-      {/* Filter Bar */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterRow}
-      >
+      {/* Segmented Filter Control */}
+      <View style={styles.segmentedTrack}>
         {(
           [
             { id: 'all', label: 'All' },
             { id: 'pending', label: 'Pending' },
             { id: 'scheduled', label: 'Scheduled' },
-            { id: 'completed', label: 'Completed' },
+            { id: 'completed', label: 'Done' },
           ] as { id: FeedFilter; label: string }[]
         ).map((item) => {
           const active = filter === item.id;
@@ -273,35 +259,30 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
             <Pressable
               key={item.id}
               onPress={() => setFilter(item.id)}
-              style={[styles.filterChip, active && styles.filterChipActive]}
+              style={[styles.segment, active && styles.segmentActive]}
             >
-              <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
                 {item.label}
               </Text>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
-      {/* Activities Grouped Per Day */}
+      {/* Tasks Grouped Per Day */}
       {groupedDays.length === 0 ? (
-        <View style={styles.emptyFilterBox}>
-          <Text style={styles.emptyFilterText}>No {filter} tasks yet.</Text>
-        </View>
+        <Text style={styles.emptyFilterText}>No {filter} tasks yet.</Text>
       ) : (
         <View style={styles.daysStack}>
           {groupedDays.map(([dateKey, dayItems]) => (
             <View key={dateKey} style={styles.dayGroup}>
               <View style={styles.dayHeader}>
-                <Calendar size={12} color={colors.accent} strokeWidth={2} />
                 <Text style={styles.dayHeaderText}>{formatDayGroupLabel(dateKey)}</Text>
-                <Text style={styles.dayHeaderCount}>
-                  {dayItems.length} {dayItems.length === 1 ? 'task' : 'tasks'}
-                </Text>
+                <Text style={styles.dayHeaderCount}>{dayItems.length}</Text>
               </View>
 
-              <View style={styles.cardsStack}>
-                {dayItems.map((act) => {
+              <View style={styles.listSheet}>
+                {dayItems.map((act, idx) => {
                   const id = String(act.activity_id);
                   const isExpanded = Boolean(expandedIds[id]);
                   const isCompleted = act.status === 'completed';
@@ -312,112 +293,104 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
                     <Pressable
                       key={id}
                       onPress={() => toggleExpand(id)}
-                      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+                      style={({ pressed }) => [
+                        styles.row,
+                        idx < dayItems.length - 1 && styles.rowBorder,
+                        pressed && styles.rowPressed,
+                      ]}
                     >
-                      {/* Title + Task Status Pill */}
-                      <View style={styles.cardTop}>
+                      <View style={styles.rowTop}>
                         <Text
                           style={[styles.cardTitle, isCompleted && styles.cardTitleDone]}
                           numberOfLines={isExpanded ? undefined : 2}
                         >
                           {act.name}
                         </Text>
-                        <View
-                          style={[
-                            styles.statusBadge,
-                            isCompleted ? styles.statusBadgeDone : styles.statusBadgePending,
-                          ]}
-                        >
+                        <View style={styles.statusInline}>
                           {isCompleted ? (
-                            <CheckCircle2 size={11} color={colors.success} strokeWidth={2.4} />
+                            <CheckCircle2 size={14} color={colors.success} strokeWidth={2.1} />
                           ) : (
-                            <Circle size={11} color={colors.accent} strokeWidth={2.4} />
+                            <Circle size={13} color={colors.inkMuted} strokeWidth={2} />
                           )}
                           <Text
                             style={[
                               styles.statusText,
-                              { color: isCompleted ? colors.success : colors.accent },
+                              { color: isCompleted ? colors.success : colors.inkSecondary },
                             ]}
                           >
-                            {isCompleted ? 'Completed' : 'Pending'}
+                            {isCompleted ? 'Done' : 'Pending'}
                           </Text>
                         </View>
                       </View>
 
-                      {/* Scheduled Date Pill (if scheduled) */}
+                      <Text style={styles.requesterLine} numberOfLines={1}>
+                        Requested by {act.requested_by}
+                      </Text>
+
                       {Boolean(act.scheduled_for) && (
                         <View style={styles.scheduleRow}>
-                          <CalendarClock size={12} color={colors.accent} strokeWidth={2} />
-                          <Text style={styles.scheduleText}>Scheduled · {act.scheduled_for}</Text>
+                          <CalendarClock size={13} color={colors.accent} strokeWidth={1.9} />
+                          <Text style={styles.scheduleText}>{act.scheduled_for}</Text>
                         </View>
                       )}
 
-                      {/* Requested By Row */}
-                      <View style={styles.requesterRow}>
-                        <User size={13} color={colors.inkMuted} strokeWidth={2} />
-                        <Text style={styles.requesterLabel}>Requested by</Text>
-                        <Text style={styles.requesterValue} numberOfLines={1}>
-                          {act.requested_by}
-                        </Text>
-                      </View>
-
-                      {/* Description */}
                       {Boolean(act.description) && (
                         <Text
                           style={styles.description}
-                          numberOfLines={isExpanded ? undefined : 3}
+                          numberOfLines={isExpanded ? undefined : 2}
                         >
                           {act.description}
                         </Text>
                       )}
 
-                      {/* Photo Thumbnails Strip */}
                       {photos.length > 0 && (
-                        <View style={styles.attachmentsBlock}>
-                          <View style={styles.attachmentsHeader}>
-                            <Paperclip size={12} color={colors.inkMuted} strokeWidth={2} />
-                            <Text style={styles.attachmentsLabel}>
-                              {photos.length} {photos.length === 1 ? 'Photo' : 'Photos'}
-                            </Text>
-                          </View>
-                          <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={styles.thumbRow}
-                          >
-                            {photos.map((photo, idx) => (
-                              <Pressable
-                                key={`${photo.uri}-${idx}`}
-                                onPress={() =>
-                                  setLightbox({
-                                    items: photos,
-                                    index: idx,
-                                    title: act.name,
-                                  })
-                                }
-                                style={({ pressed }) => [
-                                  styles.thumbWrap,
-                                  pressed && { opacity: 0.8 },
-                                ]}
-                              >
-                                <Image source={{ uri: photo.uri }} style={styles.thumbImg} />
-                              </Pressable>
-                            ))}
-                          </ScrollView>
-                        </View>
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={styles.thumbRow}
+                        >
+                          {photos.map((photo, pIdx) => (
+                            <Pressable
+                              key={`${photo.uri}-${pIdx}`}
+                              onPress={() =>
+                                setLightbox({
+                                  items: photos,
+                                  index: pIdx,
+                                  title: act.name,
+                                })
+                              }
+                              style={({ pressed }) => [
+                                styles.thumbWrap,
+                                pressed && { opacity: 0.8 },
+                              ]}
+                            >
+                              <Image source={{ uri: photo.uri }} style={styles.thumbImg} />
+                            </Pressable>
+                          ))}
+                        </ScrollView>
                       )}
 
-                      {/* Action Footer: Mark Complete (requires attachment) / Reopen */}
                       <View style={styles.cardActions}>
-                        <Text style={styles.syncLabel}>{act.synced ? 'Synced' : 'Local'}</Text>
+                        <View style={styles.metaFooterLeft}>
+                          {photos.length > 0 && (
+                            <View style={styles.photoCountInline}>
+                              <Paperclip size={12} color={colors.inkMuted} strokeWidth={1.9} />
+                              <Text style={styles.syncLabel}>{photos.length}</Text>
+                            </View>
+                          )}
+                          <Text style={styles.syncLabel}>
+                            {act.synced ? 'Synced' : 'Local'}
+                          </Text>
+                        </View>
 
                         {isCompleted ? (
                           <Pressable
                             onPress={() => handleReopenTap(act)}
                             disabled={isBusy}
+                            hitSlop={6}
                             style={({ pressed }) => [
                               styles.reopenBtn,
-                              pressed && { opacity: 0.8 },
+                              pressed && { opacity: 0.7 },
                             ]}
                           >
                             {isBusy ? (
@@ -425,7 +398,7 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
                             ) : (
                               <>
                                 <RotateCcw size={12} color={colors.inkSecondary} strokeWidth={2} />
-                                <Text style={styles.reopenBtnText}>Mark Pending</Text>
+                                <Text style={styles.reopenBtnText}>Reopen</Text>
                               </>
                             )}
                           </Pressable>
@@ -433,20 +406,18 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
                           <Pressable
                             onPress={() => handleMarkCompleteTap(act)}
                             disabled={isBusy}
+                            hitSlop={6}
                             style={({ pressed }) => [
                               styles.completeBtn,
                               pressed && { opacity: 0.85 },
                             ]}
                           >
                             {isBusy ? (
-                              <ActivityIndicator size="small" color={colors.ground} />
+                              <ActivityIndicator size="small" color={colors.inkOnBrand} />
                             ) : (
-                              <>
-                                <CheckCircle2 size={13} color={colors.ground} strokeWidth={2.4} />
-                                <Text style={styles.completeBtnText}>
-                                  {photos.length > 0 ? 'Mark Complete' : 'Attach & Complete'}
-                                </Text>
-                              </>
+                              <Text style={styles.completeBtnText}>
+                                {photos.length > 0 ? 'Mark done' : 'Attach & complete'}
+                              </Text>
                             )}
                           </Pressable>
                         )}
@@ -472,7 +443,7 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
               <View style={styles.modalTop}>
-                <Text style={styles.modalTitle}>Complete Task</Text>
+                <Text style={styles.modalTitle}>Complete task</Text>
                 <Pressable
                   onPress={() => setCompletingTask(null)}
                   hitSlop={10}
@@ -486,7 +457,7 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
                 {completingTask.name}
               </Text>
               <Text style={styles.modalSubtitle}>
-                Attach at least one photo as proof to mark this task as completed.
+                Attach at least one photo as proof to mark this task completed.
               </Text>
 
               {proofPhotos.length > 0 && (
@@ -514,14 +485,14 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
               <View style={styles.proofPickRow}>
                 {Platform.OS !== 'web' && (
                   <Pressable onPress={captureProofFromCamera} style={styles.proofPickBtn}>
-                    <Camera size={16} color={colors.ink} strokeWidth={2} />
+                    <Camera size={16} color={colors.ink} strokeWidth={1.9} />
                     <Text style={styles.proofPickText}>Camera</Text>
                   </Pressable>
                 )}
                 <Pressable onPress={pickProofFromGallery} style={styles.proofPickBtn}>
-                  <ImageIcon size={16} color={colors.ink} strokeWidth={2} />
+                  <ImageIcon size={16} color={colors.ink} strokeWidth={1.9} />
                   <Text style={styles.proofPickText}>
-                    {proofPhotos.length > 0 ? 'Add More' : 'Choose Photos'}
+                    {proofPhotos.length > 0 ? 'Add more' : 'Choose photos'}
                   </Text>
                 </Pressable>
               </View>
@@ -538,12 +509,9 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
                 ]}
               >
                 {savingCompletion ? (
-                  <ActivityIndicator size="small" color={colors.ground} />
+                  <ActivityIndicator size="small" color={colors.inkOnBrand} />
                 ) : (
-                  <>
-                    <CheckCircle2 size={16} color={colors.ground} strokeWidth={2.4} />
-                    <Text style={styles.confirmCompleteText}>Confirm Complete</Text>
-                  </>
+                  <Text style={styles.confirmCompleteText}>Confirm complete</Text>
                 )}
               </Pressable>
             </View>
@@ -632,458 +600,375 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
   StyleSheet.create({
-  section: {
-    gap: spacing.md,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sectionLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-    color: colors.ink,
-  },
-  countPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  countText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.inkSecondary,
-    fontVariant: ['tabular-nums'],
-  },
-  addChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  addChipPressed: {
-    backgroundColor: colors.surfaceElevated,
-  },
-  addChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  filterRow: {
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  filterChipActive: {
-    backgroundColor: colors.ink,
-    borderColor: colors.ink,
-  },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.inkSecondary,
-  },
-  filterChipTextActive: {
-    color: colors.ground,
-    fontWeight: '700',
-  },
-  emptyFilterBox: {
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-  },
-  emptyFilterText: {
-    fontSize: 13,
-    color: colors.inkMuted,
-  },
-  daysStack: {
-    gap: spacing.lg,
-  },
-  dayGroup: {
-    gap: spacing.sm,
-  },
-  dayHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 2,
-  },
-  dayHeaderText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.ink,
-    flex: 1,
-  },
-  dayHeaderCount: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  cardsStack: {
-    gap: spacing.md,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: 10,
-  },
-  cardPressed: {
-    backgroundColor: colors.surfaceElevated,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  cardTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-    color: colors.ink,
-    lineHeight: 21,
-  },
-  cardTitleDone: {
-    opacity: 0.78,
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-  },
-  statusBadgeDone: {
-    backgroundColor: colors.successTint,
-    borderColor: 'rgba(52, 211, 153, 0.28)',
-  },
-  statusBadgePending: {
-    backgroundColor: colors.accentTint,
-    borderColor: colors.accentBorder,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-  },
-  scheduleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  scheduleText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.accent,
-    fontVariant: ['tabular-nums'],
-  },
-  requesterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  requesterLabel: {
-    fontSize: 12,
-    color: colors.inkMuted,
-  },
-  requesterValue: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  description: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.inkSecondary,
-  },
-  attachmentsBlock: {
-    gap: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  attachmentsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  attachmentsLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkMuted,
-  },
-  thumbRow: {
-    gap: 8,
-  },
-  thumbWrap: {
-    width: 68,
-    height: 68,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surfaceInput,
-  },
-  thumbImg: {
-    width: '100%',
-    height: '100%',
-  },
-  cardActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  syncLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkMuted,
-  },
-  completeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.sm,
-    backgroundColor: colors.ink,
-  },
-  completeBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.ground,
-  },
-  reopenBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceInput,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  reopenBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkSecondary,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(4, 11, 22, 0.78)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 380,
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-  modalTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.ink,
-  },
-  modalClose: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalTaskName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.accent,
-  },
-  modalSubtitle: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.inkSecondary,
-  },
-  proofThumbRow: {
-    gap: 8,
-    paddingVertical: 4,
-  },
-  proofThumbWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    position: 'relative',
-  },
-  proofRemoveBtn: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: 'rgba(185, 28, 28, 0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  proofPickRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  proofPickBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surfaceInput,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  proofPickText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  proofErrorText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.danger,
-  },
-  confirmCompleteBtn: {
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.ink,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  confirmCompleteText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.ground,
-  },
-  lightboxOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(4, 11, 22, 0.94)',
-    justifyContent: 'space-between',
-    paddingVertical: 44,
-    paddingHorizontal: spacing.lg,
-  },
-  lightboxTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  lightboxTitleWrap: {
-    flex: 1,
-  },
-  lightboxTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.inkOnBrand,
-  },
-  lightboxCounter: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.inkOnBrandMuted,
-    marginTop: 2,
-    fontVariant: ['tabular-nums'],
-  },
-  lightboxClose: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lightboxImageWrap: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginVertical: spacing.lg,
-  },
-  lightboxImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: radius.md,
-  },
-  lightboxNav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  navCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lightboxFileName: {
-    flex: 1,
-    fontSize: 12,
-    color: colors.inkOnBrandMuted,
-    textAlign: 'center',
-  },
-});
+    section: {
+      gap: 12,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    sectionTitle: {
+      fontSize: 16,
+      fontWeight: '600',
+      letterSpacing: -0.2,
+      color: colors.ink,
+    },
+    addLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    addLinkText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.accent,
+    },
+    segmentedTrack: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceSubtle,
+      borderRadius: radius.md,
+      padding: 3,
+    },
+    segment: {
+      flex: 1,
+      paddingVertical: 7,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    segmentActive: {
+      backgroundColor: colors.surface,
+      ...cardElevation(isDark),
+    },
+    segmentText: {
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.inkSecondary,
+    },
+    segmentTextActive: {
+      color: colors.ink,
+      fontWeight: '600',
+    },
+    emptyFilterText: {
+      fontSize: 13,
+      color: colors.inkMuted,
+      textAlign: 'center',
+      paddingVertical: spacing.lg,
+    },
+    daysStack: {
+      gap: 16,
+    },
+    dayGroup: {
+      gap: 8,
+    },
+    dayHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 2,
+    },
+    dayHeaderText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.inkSecondary,
+    },
+    dayHeaderCount: {
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.inkMuted,
+      fontVariant: ['tabular-nums'],
+    },
+    listSheet: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.xl,
+      overflow: 'hidden',
+      ...cardElevation(isDark),
+    },
+    row: {
+      padding: 16,
+      gap: 8,
+    },
+    rowBorder: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.borderStrong,
+    },
+    rowPressed: {
+      backgroundColor: colors.surfaceSubtle,
+    },
+    rowTop: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    cardTitle: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.ink,
+      lineHeight: 20,
+    },
+    cardTitleDone: {
+      color: colors.inkSecondary,
+    },
+    statusInline: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      marginTop: 2,
+    },
+    statusText: {
+      fontSize: 12,
+      fontWeight: '500',
+    },
+    requesterLine: {
+      fontSize: 13,
+      color: colors.inkSecondary,
+    },
+    scheduleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    scheduleText: {
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.accent,
+      fontVariant: ['tabular-nums'],
+    },
+    description: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.inkSecondary,
+    },
+    thumbRow: {
+      gap: 8,
+      paddingTop: 2,
+    },
+    thumbWrap: {
+      width: 64,
+      height: 64,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      backgroundColor: colors.surfaceInput,
+    },
+    thumbImg: {
+      width: '100%',
+      height: '100%',
+    },
+    cardActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: 4,
+    },
+    metaFooterLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    photoCountInline: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    syncLabel: {
+      fontSize: 12,
+      color: colors.inkMuted,
+    },
+    completeBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      backgroundColor: isDark ? colors.brandMuted : colors.brand,
+    },
+    completeBtnText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.inkOnBrand,
+    },
+    reopenBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceSubtle,
+    },
+    reopenBtnText: {
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.inkSecondary,
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(3, 9, 18, 0.72)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.lg,
+    },
+    modalCard: {
+      width: '100%',
+      maxWidth: 380,
+      backgroundColor: colors.surface,
+      borderRadius: radius.xl,
+      padding: spacing.xl,
+      gap: spacing.md,
+    },
+    modalTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    modalTitle: {
+      fontSize: 18,
+      fontWeight: '600',
+      color: colors.ink,
+    },
+    modalClose: {
+      width: 32,
+      height: 32,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalTaskName: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.accent,
+    },
+    modalSubtitle: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.inkSecondary,
+    },
+    proofThumbRow: {
+      gap: 8,
+      paddingVertical: 4,
+    },
+    proofThumbWrap: {
+      width: 72,
+      height: 72,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      position: 'relative',
+    },
+    proofRemoveBtn: {
+      position: 'absolute',
+      top: 4,
+      right: 4,
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: 'rgba(220, 38, 38, 0.9)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    proofPickRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    proofPickBtn: {
+      flex: 1,
+      height: 44,
+      borderRadius: radius.md,
+      backgroundColor: colors.surfaceInput,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 7,
+    },
+    proofPickText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.ink,
+    },
+    proofErrorText: {
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.danger,
+    },
+    confirmCompleteBtn: {
+      height: 48,
+      borderRadius: radius.md,
+      backgroundColor: isDark ? colors.brandMuted : colors.brand,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 4,
+    },
+    confirmCompleteText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.inkOnBrand,
+    },
+    lightboxOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(3, 9, 18, 0.94)',
+      justifyContent: 'space-between',
+      paddingVertical: 44,
+      paddingHorizontal: spacing.lg,
+    },
+    lightboxTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    lightboxTitleWrap: {
+      flex: 1,
+    },
+    lightboxTitle: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.inkOnBrand,
+    },
+    lightboxCounter: {
+      fontSize: 12,
+      color: colors.inkOnBrandMuted,
+      marginTop: 2,
+      fontVariant: ['tabular-nums'],
+    },
+    lightboxClose: {
+      width: 38,
+      height: 38,
+      borderRadius: radius.pill,
+      backgroundColor: 'rgba(255, 255, 255, 0.12)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    lightboxImageWrap: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginVertical: spacing.lg,
+    },
+    lightboxImage: {
+      width: '100%',
+      height: '100%',
+      borderRadius: radius.md,
+    },
+    lightboxNav: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    navCircle: {
+      width: 42,
+      height: 42,
+      borderRadius: radius.pill,
+      backgroundColor: 'rgba(255, 255, 255, 0.12)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    lightboxFileName: {
+      flex: 1,
+      fontSize: 12,
+      color: colors.inkOnBrandMuted,
+      textAlign: 'center',
+    },
+  });

@@ -16,9 +16,9 @@ export function EmptyState({ Icon, title, description }: EmptyStateProps) {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <View style={styles.card}>
+    <View style={styles.wrap}>
       <View style={styles.iconWrap}>
-        <Icon size={22} color={colors.accent} strokeWidth={1.9} />
+        <Icon size={22} color={colors.inkMuted} strokeWidth={1.75} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>
@@ -28,30 +28,24 @@ export function EmptyState({ Icon, title, description }: EmptyStateProps) {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: radius.xl,
-      borderWidth: 1,
-      borderColor: colors.border,
-      paddingVertical: spacing.xxl,
+    wrap: {
+      paddingVertical: 44,
       paddingHorizontal: spacing.xl,
       alignItems: 'center',
       justifyContent: 'center',
     },
     iconWrap: {
-      width: 50,
-      height: 50,
-      borderRadius: radius.md,
-      backgroundColor: colors.surfaceElevated,
-      borderWidth: 1,
-      borderColor: colors.border,
+      width: 48,
+      height: 48,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceSubtle,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: spacing.md,
     },
     title: {
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       color: colors.ink,
       textAlign: 'center',
     },
@@ -60,7 +54,7 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: 19,
       color: colors.inkSecondary,
       textAlign: 'center',
-      marginTop: 6,
-      maxWidth: 290,
+      marginTop: 5,
+      maxWidth: 280,
     },
   });

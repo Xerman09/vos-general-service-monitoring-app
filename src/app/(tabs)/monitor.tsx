@@ -12,7 +12,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { GpsTrackMap } from '../../components/GpsTrackMap';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useTheme } from '../../context/ThemeContext';
-import { radius, spacing, type ThemeColors } from '../../theme/tokens';
+import { cardElevation, radius, spacing, type ThemeColors } from '../../theme/tokens';
 import { formatTimeDisplay } from '../../types/attendance';
 
 function formatDistance(meters: number): string {
@@ -20,7 +20,11 @@ function formatDistance(meters: number): string {
   return `${meters} m`;
 }
 
-function formatElapsed(timeIn: string | null | undefined, timeOut: string | null | undefined, nowMs: number): string {
+function formatElapsed(
+  timeIn: string | null | undefined,
+  timeOut: string | null | undefined,
+  nowMs: number
+): string {
   if (!timeIn) return '00:00:00';
   const start = new Date(timeIn.replace(' ', 'T')).getTime();
   if (Number.isNaN(start)) return '00:00:00';
@@ -33,8 +37,8 @@ function formatElapsed(timeIn: string | null | undefined, timeOut: string | null
 }
 
 export default function MonitorTabScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const {
     todayLog,
     isTimedIn,
@@ -63,10 +67,10 @@ export default function MonitorTabScreen() {
 
   const modeBadge =
     currentMode === 'VEHICLE'
-      ? { label: 'IN VEHICLE', color: colors.accent, bg: colors.accentTint, border: colors.accentBorder, Icon: Car }
+      ? { label: 'In vehicle', color: colors.warning, Icon: Car }
       : currentMode === 'WALKING'
-        ? { label: 'WALKING', color: '#60A5FA', bg: colors.brandTint, border: 'rgba(59, 130, 246, 0.35)', Icon: Footprints }
-        : { label: 'STATIONARY', color: colors.inkSecondary, bg: colors.surfaceElevated, border: colors.border, Icon: PauseCircle };
+        ? { label: 'Walking', color: colors.accent, Icon: Footprints }
+        : { label: 'Stationary', color: colors.inkSecondary, Icon: PauseCircle };
 
   const totalForRatio = Math.max(1, vehicleDistanceMeters + walkingDistanceMeters);
   const vehiclePct = Math.round((vehicleDistanceMeters / totalForRatio) * 100);
@@ -77,20 +81,19 @@ export default function MonitorTabScreen() {
       {movementTrail.length === 0 ? (
         <EmptyState
           Icon={LocateFixed}
-          title="No GPS movement recorded today"
-          description="Time In from the Home tab with GPS enabled to start Strava-style route and vehicle tracking."
+          title="No GPS route yet"
+          description="Time In from Home with GPS enabled to start live route and movement tracking."
         />
       ) : (
         <>
-          {/* Strava-Style Color-Coded Live GPS Polyline Map */}
           <GpsTrackMap
             points={movementTrail}
             currentCoords={currentCoords}
             isLive={isTimedIn && gpsActive}
-            height={300}
+            height={290}
           />
 
-          {/* Strava Live Telemetry Card */}
+          {/* Clean Telemetry Sheet — Hairline Dividers, No Nested Boxes */}
           <View style={styles.telemetryCard}>
             <View style={styles.telemetryHeader}>
               <View style={styles.statusRow}>
@@ -101,61 +104,60 @@ export default function MonitorTabScreen() {
                   ]}
                 />
                 <Text style={styles.telemetryTitle}>
-                  {isTimedIn && gpsActive ? 'Live Telemetry' : 'Shift Telemetry'}
+                  {isTimedIn && gpsActive ? 'Live telemetry' : 'Shift summary'}
                 </Text>
               </View>
 
-              <View
-                style={[
-                  styles.modePill,
-                  { backgroundColor: modeBadge.bg, borderColor: modeBadge.border },
-                ]}
-              >
-                <modeBadge.Icon size={12} color={modeBadge.color} strokeWidth={2.2} />
+              <View style={styles.modeInline}>
+                <modeBadge.Icon size={14} color={modeBadge.color} strokeWidth={2} />
                 <Text style={[styles.modeText, { color: modeBadge.color }]}>
                   {modeBadge.label}
                 </Text>
               </View>
             </View>
 
-            {/* 2x2 Strava Metrics Grid */}
+            <View style={styles.hDivider} />
+
             <View style={styles.gridRow}>
-              <View style={styles.metricTile}>
-                <Text style={styles.metricLabel}>DISTANCE</Text>
+              <View style={styles.metricCell}>
                 <Text style={styles.metricValue}>{formatDistance(totalDistanceMeters)}</Text>
+                <Text style={styles.metricLabel}>Distance</Text>
               </View>
-              <View style={styles.metricTile}>
-                <Text style={styles.metricLabel}>ELAPSED TIME</Text>
+              <View style={styles.vDivider} />
+              <View style={styles.metricCell}>
                 <Text style={styles.metricValue}>
                   {formatElapsed(todayLog?.time_in, todayLog?.time_out, nowMs)}
                 </Text>
+                <Text style={styles.metricLabel}>Elapsed</Text>
               </View>
             </View>
+
+            <View style={styles.hDivider} />
 
             <View style={styles.gridRow}>
-              <View style={styles.metricTile}>
-                <Text style={styles.metricLabel}>CURRENT SPEED</Text>
+              <View style={styles.metricCell}>
                 <Text style={styles.metricValue}>{currentSpeedKmh.toFixed(1)} km/h</Text>
+                <Text style={styles.metricLabel}>Current speed</Text>
               </View>
-              <View style={styles.metricTile}>
-                <Text style={styles.metricLabel}>MAX SPEED</Text>
+              <View style={styles.vDivider} />
+              <View style={styles.metricCell}>
                 <Text style={styles.metricValue}>{maxSpeedKmh.toFixed(1)} km/h</Text>
+                <Text style={styles.metricLabel}>Max speed</Text>
               </View>
             </View>
 
-            {/* Vehicle vs Walking Distance Split */}
             <View style={styles.splitBlock}>
               <View style={styles.splitLabels}>
                 <View style={styles.splitItem}>
-                  <Car size={12} color={colors.accent} strokeWidth={2} />
+                  <Car size={13} color={colors.warning} strokeWidth={1.9} />
                   <Text style={styles.splitText}>
-                    Vehicle {formatDistance(vehicleDistanceMeters)}
+                    Vehicle · {formatDistance(vehicleDistanceMeters)}
                   </Text>
                 </View>
                 <View style={styles.splitItem}>
-                  <Footprints size={12} color="#60A5FA" strokeWidth={2} />
+                  <Footprints size={13} color={colors.accent} strokeWidth={1.9} />
                   <Text style={styles.splitText}>
-                    Walking {formatDistance(walkingDistanceMeters)}
+                    Walking · {formatDistance(walkingDistanceMeters)}
                   </Text>
                 </View>
               </View>
@@ -180,40 +182,46 @@ export default function MonitorTabScreen() {
             </View>
 
             <Text style={styles.syncFooter}>
-              {movementTrail.length} route points
-              {pendingSyncCount > 0 ? `  ·  ${pendingSyncCount} queued` : '  ·  All synced'}
+              {movementTrail.length} points
+              {pendingSyncCount > 0 ? ` · ${pendingSyncCount} queued` : ' · Synced'}
             </Text>
           </View>
 
-          {/* Detected Shutdown / Offline Gaps */}
           {trackingGaps.length > 0 && (
             <View style={styles.gapCard}>
               <View style={styles.gapHeader}>
-                <AlertTriangle size={15} color={colors.accent} strokeWidth={2.2} />
+                <AlertTriangle size={15} color={colors.warning} strokeWidth={2} />
                 <Text style={styles.gapTitle}>
-                  Device Offline / Shutdown Gaps ({trackingGaps.length})
+                  Signal gaps ({trackingGaps.length})
                 </Text>
               </View>
               {trackingGaps.map((gap) => (
                 <View key={gap.id} style={styles.gapRow}>
                   <Text style={styles.gapTime}>
-                    {formatTimeDisplay(gap.startedAt)} → {formatTimeDisplay(gap.resumedAt)}
+                    {formatTimeDisplay(gap.startedAt)} – {formatTimeDisplay(gap.resumedAt)}
                   </Text>
-                  <Text style={styles.gapDuration}>{gap.durationMinutes} min gap</Text>
+                  <Text style={styles.gapDuration}>{gap.durationMinutes} min</Text>
                 </View>
               ))}
             </View>
           )}
 
-          {/* Movement Points List */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Route Waypoints</Text>
-            <Text style={styles.sectionSub}>Live GPS Trail</Text>
+            <Text style={styles.sectionTitle}>Waypoints</Text>
+            <Text style={styles.sectionSub}>{reversedTrail.length} recorded</Text>
           </View>
 
           <View style={styles.listCard}>
             {reversedTrail.map((point, idx) => {
               const isVeh = point.mode === 'VEHICLE';
+              const label =
+                point.kind === 'TIME_IN'
+                  ? 'Time in'
+                  : point.kind === 'TIME_OUT'
+                    ? 'Time out'
+                    : isVeh
+                      ? 'Vehicle'
+                      : 'Walking';
               return (
                 <View
                   key={point.id}
@@ -224,40 +232,28 @@ export default function MonitorTabScreen() {
                       styles.kindDot,
                       point.kind === 'TIME_IN' && { backgroundColor: colors.success },
                       point.kind === 'MOVE' && {
-                        backgroundColor: isVeh ? '#F59E0B' : '#3B82F6',
+                        backgroundColor: isVeh ? '#F59E0B' : '#2563EB',
                       },
                       point.kind === 'TIME_OUT' && { backgroundColor: colors.danger },
                     ]}
                   />
                   <View style={styles.rowBody}>
                     <View style={styles.rowTop}>
-                      <View style={styles.rowTitleGroup}>
-                        <Text style={styles.kindLabel}>{point.kind.replace('_', ' ')}</Text>
-                        {point.kind === 'MOVE' && (
-                          <Text
-                            style={[
-                              styles.pointModeTag,
-                              { color: isVeh ? colors.accent : '#60A5FA' },
-                            ]}
-                          >
-                            {isVeh ? 'VEHICLE' : 'WALK'}
-                            {typeof point.speedKmh === 'number' && point.speedKmh > 0
-                              ? ` · ${point.speedKmh.toFixed(1)} km/h`
-                              : ''}
-                          </Text>
-                        )}
-                      </View>
+                      <Text style={styles.kindLabel}>
+                        {label}
+                        {point.kind === 'MOVE' &&
+                        typeof point.speedKmh === 'number' &&
+                        point.speedKmh > 0
+                          ? ` · ${point.speedKmh.toFixed(1)} km/h`
+                          : ''}
+                      </Text>
                       <Text style={styles.timeText}>{formatTimeDisplay(point.capturedAt)}</Text>
                     </View>
                     <Text style={styles.coordText}>
-                      {point.latitude.toFixed(6)}, {point.longitude.toFixed(6)}
-                    </Text>
-                    <Text style={styles.metaText}>
+                      {point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}
                       {point.distanceFromPrevMeters > 0
-                        ? `+${point.distanceFromPrevMeters} m moved`
-                        : 'Anchor point'}
-                      {'  ·  '}
-                      {point.synced ? 'Synced' : 'Queued for batch sync'}
+                        ? ` · +${point.distanceFromPrevMeters}m`
+                        : ''}
                     </Text>
                   </View>
                 </View>
@@ -270,241 +266,205 @@ export default function MonitorTabScreen() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
   StyleSheet.create({
-  container: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    maxWidth: 640,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  telemetryCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  telemetryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  telemetryTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  modePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-  },
-  modeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-  gridRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  metricTile: {
-    flex: 1,
-    backgroundColor: colors.surfaceInput,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  metricLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 1,
-    color: colors.inkMuted,
-  },
-  metricValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-    color: colors.ink,
-    marginTop: 4,
-    fontVariant: ['tabular-nums'],
-  },
-  splitBlock: {
-    gap: 6,
-    paddingTop: 2,
-  },
-  splitLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  splitItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  splitText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkSecondary,
-    fontVariant: ['tabular-nums'],
-  },
-  splitBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.surfaceInput,
-    flexDirection: 'row',
-    overflow: 'hidden',
-  },
-  splitBarFill: {
-    height: '100%',
-  },
-  syncFooter: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  sectionSub: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkMuted,
-  },
-  gapCard: {
-    backgroundColor: colors.accentTint,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.accentBorder,
-    padding: spacing.md,
-    gap: 8,
-  },
-  gapHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  gapTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.accent,
-  },
-  gapRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(229, 169, 60, 0.2)',
-  },
-  gapTime: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  gapDuration: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.accent,
-    fontVariant: ['tabular-nums'],
-  },
-  listCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: spacing.md,
-    gap: 12,
-  },
-  rowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  kindDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginTop: 6,
-  },
-  rowBody: {
-    flex: 1,
-  },
-  rowTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  rowTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  kindLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.7,
-    color: colors.ink,
-  },
-  pointModeTag: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-    fontVariant: ['tabular-nums'],
-  },
-  timeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.inkMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  coordText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.ink,
-    marginTop: 3,
-    fontVariant: ['tabular-nums'],
-  },
-  metaText: {
-    fontSize: 11,
-    color: colors.inkSecondary,
-    marginTop: 2,
-    fontVariant: ['tabular-nums'],
-  },
-});
+    container: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.xs,
+      paddingBottom: spacing.xl,
+      gap: 20,
+      maxWidth: 640,
+      width: '100%',
+      alignSelf: 'center',
+    },
+    telemetryCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.xl,
+      padding: 18,
+      gap: 14,
+      ...cardElevation(isDark),
+    },
+    telemetryHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    statusRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    dot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+    },
+    telemetryTitle: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.ink,
+    },
+    modeInline: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    modeText: {
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    hDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.borderStrong,
+    },
+    vDivider: {
+      width: StyleSheet.hairlineWidth,
+      height: 36,
+      backgroundColor: colors.borderStrong,
+      marginHorizontal: spacing.md,
+    },
+    gridRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    metricCell: {
+      flex: 1,
+      gap: 2,
+    },
+    metricValue: {
+      fontSize: 20,
+      fontWeight: '600',
+      letterSpacing: -0.4,
+      color: colors.ink,
+      fontVariant: ['tabular-nums'],
+    },
+    metricLabel: {
+      fontSize: 12,
+      color: colors.inkMuted,
+    },
+    splitBlock: {
+      gap: 6,
+      paddingTop: 2,
+    },
+    splitLabels: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    splitItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    splitText: {
+      fontSize: 12,
+      color: colors.inkSecondary,
+      fontVariant: ['tabular-nums'],
+    },
+    splitBarTrack: {
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: colors.surfaceSubtle,
+      flexDirection: 'row',
+      overflow: 'hidden',
+    },
+    splitBarFill: {
+      height: '100%',
+    },
+    syncFooter: {
+      fontSize: 12,
+      color: colors.inkMuted,
+      fontVariant: ['tabular-nums'],
+    },
+    gapCard: {
+      backgroundColor: colors.warningTint,
+      borderRadius: radius.lg,
+      padding: 14,
+      gap: 8,
+    },
+    gapHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+    },
+    gapTitle: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.warning,
+    },
+    gapRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    gapTime: {
+      fontSize: 12,
+      color: colors.ink,
+      fontVariant: ['tabular-nums'],
+    },
+    gapDuration: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.warning,
+      fontVariant: ['tabular-nums'],
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+    },
+    sectionTitle: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: colors.ink,
+    },
+    sectionSub: {
+      fontSize: 12,
+      color: colors.inkMuted,
+    },
+    listCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.xl,
+      overflow: 'hidden',
+      ...cardElevation(isDark),
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      padding: 14,
+      gap: 12,
+    },
+    rowBorder: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.borderStrong,
+    },
+    kindDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      marginTop: 5,
+    },
+    rowBody: {
+      flex: 1,
+      gap: 2,
+    },
+    rowTop: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    kindLabel: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.ink,
+      fontVariant: ['tabular-nums'],
+    },
+    timeText: {
+      fontSize: 12,
+      color: colors.inkMuted,
+      fontVariant: ['tabular-nums'],
+    },
+    coordText: {
+      fontSize: 12,
+      color: colors.inkSecondary,
+      fontVariant: ['tabular-nums'],
+    },
+  });
