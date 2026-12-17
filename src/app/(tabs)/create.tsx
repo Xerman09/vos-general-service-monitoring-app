@@ -231,7 +231,7 @@ export default function AddActivityScreen() {
           <View style={styles.successBanner}>
             <CheckCircle2 size={17} color={colors.success} strokeWidth={2} />
             <Text style={styles.successText}>{successNote}</Text>
-            <Pressable onPress={() => router.replace('/')} hitSlop={8}>
+            <Pressable onPress={() => router.replace('/tasks')} hitSlop={8}>
               <Text style={styles.viewBtnText}>View</Text>
             </Pressable>
           </View>

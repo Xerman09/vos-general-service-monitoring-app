@@ -50,6 +50,7 @@ const BOTTOM_TABS: BottomTabConfig[] = [
 ];
 
 function getScreenTitle(pathname: string): string {
+  if (pathname === '/tasks') return "Today's Tasks";
   if (pathname === '/monitor') return 'GPS Monitor';
   if (pathname === '/create') return 'New Task';
   if (pathname === '/alerts') return 'Alerts';
@@ -145,6 +146,7 @@ export default function TabsLayout() {
             }}
           >
             <Tabs.Screen name="index" />
+            <Tabs.Screen name="tasks" />
             <Tabs.Screen name="monitor" />
             <Tabs.Screen name="create" />
             <Tabs.Screen name="alerts" />

@@ -10,6 +10,7 @@ import {
 import {
   AlertCircle,
   CheckCircle2,
+  CheckSquare,
   ChevronRight,
   LocateFixed,
   LogOut,
@@ -25,7 +26,7 @@ import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { cardElevation, radius, spacing, textFont, type ThemeColors } from '../../theme/tokens';
-import { formatTimeDisplay } from '../../types/attendance';
+import { formatTimeDisplay, getLocalDateString } from '../../types/attendance';
 import { getUserFullName } from '../../types/user';
 
 function formatLiveClock(date: Date): string {
@@ -80,6 +81,14 @@ export default function HomeTabScreen() {
 
   const { user } = session;
   const fullName = getUserFullName(user);
+  const todayStr = getLocalDateString(now);
+  const todayTasks = activities.filter((a) => {
+    const schedDay = (a.scheduled_for || '').slice(0, 10);
+    const loggedDay = (a.activity_time || '').slice(0, 10);
+    return schedDay ? schedDay === todayStr : loggedDay === todayStr;
+  });
+  const todayDone = todayTasks.filter((a) => a.status === 'completed').length;
+  const todayPending = todayTasks.length - todayDone;
 
   const shiftLabel = isTimedIn
     ? 'On duty'
@@ -284,6 +293,32 @@ export default function HomeTabScreen() {
           </View>
         </Pressable>
       )}
+
+      {/* Today's Tasks Quick Access Sheet */}
+      <Pressable
+        onPress={() => router.replace('/tasks')}
+        style={({ pressed }) => [styles.todayTasksCard, pressed && { opacity: 0.88 }]}
+        accessibilityRole="button"
+        accessibilityLabel="View all tasks for today"
+      >
+        <View style={styles.todayTasksLeft}>
+          <View style={styles.todayTasksIcon}>
+            <CheckSquare size={18} color={colors.accent} strokeWidth={1.9} />
+          </View>
+          <View style={styles.todayTasksText}>
+            <Text style={styles.todayTasksTitle}>Today’s tasks</Text>
+            <Text style={styles.todayTasksSub}>
+              {todayTasks.length === 0
+                ? 'No tasks scheduled for today'
+                : `${todayPending} pending · ${todayDone} completed`}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.gpsViewLink}>
+          <Text style={styles.gpsViewText}>View</Text>
+          <ChevronRight size={15} color={colors.accent} strokeWidth={2} />
+        </View>
+      </Pressable>
 
       {/* Logged Tasks & Activities */}
       <ActivityFeed activities={activities} />
@@ -557,5 +592,43 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     gpsStatLabel: {
       fontSize: 12,
       color: colors.inkMuted,
+    },
+    todayTasksCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderRadius: radius.xl,
+      padding: 16,
+      gap: 12,
+      ...cardElevation(isDark),
+    },
+    todayTasksLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      flex: 1,
+    },
+    todayTasksIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: radius.md,
+      backgroundColor: colors.accentTint,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    todayTasksText: {
+      flex: 1,
+      gap: 2,
+    },
+    todayTasksTitle: {
+      fontSize: 14,
+      ...textFont('semibold'),
+      color: colors.ink,
+    },
+    todayTasksSub: {
+      fontSize: 12,
+      color: colors.inkSecondary,
+      fontVariant: ['tabular-nums'],
     },
   });

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import {
   Bell,
+  CheckSquare,
   Home,
   LogOut,
   MapPin,
@@ -38,12 +39,13 @@ interface SideDrawerProps {
 
 interface DrawerNavItem {
   label: string;
-  href: '/' | '/monitor' | '/create' | '/alerts' | '/profile';
+  href: '/' | '/tasks' | '/monitor' | '/create' | '/alerts' | '/profile';
   Icon: LucideIcon;
 }
 
 const NAV_ITEMS: DrawerNavItem[] = [
   { label: 'Home', href: '/', Icon: Home },
+  { label: "Today's Tasks", href: '/tasks', Icon: CheckSquare },
   { label: 'GPS Monitor', href: '/monitor', Icon: MapPin },
   { label: 'New Task', href: '/create', Icon: PlusCircle },
   { label: 'Alerts', href: '/alerts', Icon: Bell },
