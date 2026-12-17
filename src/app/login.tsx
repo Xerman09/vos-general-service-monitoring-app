@@ -190,195 +190,191 @@ export default function LoginScreen() {
               <Text style={styles.tagline}>General Service Operations</Text>
             </View>
 
-            {/* Sculpted Form Card */}
-            <View style={styles.formCard}>
-              <View style={styles.cardAccentLine} />
+            {/* Direct Seamless Form (no card/modal wrapper) */}
+            <View style={styles.formSection}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>Welcome back</Text>
+                <Text style={styles.cardSubtitle}>
+                  Sign in with your VOS employee credentials
+                </Text>
+              </View>
 
-              <View style={styles.cardBody}>
-                <View style={styles.cardHeader}>
-                  <Text style={styles.cardTitle}>Welcome back</Text>
-                  <Text style={styles.cardSubtitle}>
-                    Sign in with your VOS employee credentials
-                  </Text>
-                </View>
-
-                {/* Email Input */}
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
-                  <View
-                    style={[
-                      styles.inputWrapper,
-                      focusedField === 'email' && styles.inputWrapperFocused,
-                    ]}
-                  >
-                    <Mail
-                      size={17}
-                      color={focusedField === 'email' ? colors.borderFocus : colors.inkMuted}
-                      strokeWidth={2}
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={styles.input}
-                      value={email}
-                      onChangeText={(text) => {
-                        setEmail(text);
-                        if (errorState) setErrorState(null);
-                      }}
-                      placeholder="name@company.com"
-                      placeholderTextColor={colors.inkMuted}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      keyboardType="email-address"
-                      textContentType="emailAddress"
-                      returnKeyType="next"
-                      onFocus={() => setFocusedField('email')}
-                      onBlur={() => setFocusedField(null)}
-                      onSubmitEditing={() => passwordInputRef.current?.focus()}
-                      editable={!submitting}
-                    />
-                    {email.length > 0 && !submitting && (
-                      <Pressable
-                        onPress={() => setEmail('')}
-                        hitSlop={10}
-                        style={styles.trailingBtn}
-                        accessibilityLabel="Clear email"
-                      >
-                        <X size={15} color={colors.inkMuted} strokeWidth={2} />
-                      </Pressable>
-                    )}
-                  </View>
-                </View>
-
-                {/* Password Input */}
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>PASSWORD</Text>
-                  <View
-                    style={[
-                      styles.inputWrapper,
-                      focusedField === 'password' && styles.inputWrapperFocused,
-                    ]}
-                  >
-                    <KeyRound
-                      size={17}
-                      color={focusedField === 'password' ? colors.borderFocus : colors.inkMuted}
-                      strokeWidth={2}
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      ref={passwordInputRef}
-                      style={styles.input}
-                      value={password}
-                      onChangeText={(text) => {
-                        setPassword(text);
-                        if (errorState) setErrorState(null);
-                      }}
-                      placeholder="Enter your password"
-                      placeholderTextColor={colors.inkMuted}
-                      secureTextEntry={!showPassword}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      textContentType="password"
-                      returnKeyType="done"
-                      onFocus={() => setFocusedField('password')}
-                      onBlur={() => setFocusedField(null)}
-                      onSubmitEditing={handleSubmit}
-                      editable={!submitting}
-                    />
+              {/* Email Input */}
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    focusedField === 'email' && styles.inputWrapperFocused,
+                  ]}
+                >
+                  <Mail
+                    size={17}
+                    color={focusedField === 'email' ? colors.borderFocus : colors.inkMuted}
+                    strokeWidth={2}
+                    style={styles.inputIcon}
+                  />
+                  <TextInput
+                    style={styles.input}
+                    value={email}
+                    onChangeText={(text) => {
+                      setEmail(text);
+                      if (errorState) setErrorState(null);
+                    }}
+                    placeholder="name@company.com"
+                    placeholderTextColor={colors.inkMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    textContentType="emailAddress"
+                    returnKeyType="next"
+                    onFocus={() => setFocusedField('email')}
+                    onBlur={() => setFocusedField(null)}
+                    onSubmitEditing={() => passwordInputRef.current?.focus()}
+                    editable={!submitting}
+                  />
+                  {email.length > 0 && !submitting && (
                     <Pressable
-                      onPress={() => setShowPassword((prev) => !prev)}
+                      onPress={() => setEmail('')}
                       hitSlop={10}
                       style={styles.trailingBtn}
-                      accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                      accessibilityLabel="Clear email"
                     >
-                      {showPassword ? (
-                        <EyeOff size={17} color={colors.inkSecondary} strokeWidth={2} />
-                      ) : (
-                        <Eye size={17} color={colors.inkSecondary} strokeWidth={2} />
-                      )}
+                      <X size={15} color={colors.inkMuted} strokeWidth={2} />
                     </Pressable>
+                  )}
+                </View>
+              </View>
+
+              {/* Password Input */}
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>PASSWORD</Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    focusedField === 'password' && styles.inputWrapperFocused,
+                  ]}
+                >
+                  <KeyRound
+                    size={17}
+                    color={focusedField === 'password' ? colors.borderFocus : colors.inkMuted}
+                    strokeWidth={2}
+                    style={styles.inputIcon}
+                  />
+                  <TextInput
+                    ref={passwordInputRef}
+                    style={styles.input}
+                    value={password}
+                    onChangeText={(text) => {
+                      setPassword(text);
+                      if (errorState) setErrorState(null);
+                    }}
+                    placeholder="Enter your password"
+                    placeholderTextColor={colors.inkMuted}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    textContentType="password"
+                    returnKeyType="done"
+                    onFocus={() => setFocusedField('password')}
+                    onBlur={() => setFocusedField(null)}
+                    onSubmitEditing={handleSubmit}
+                    editable={!submitting}
+                  />
+                  <Pressable
+                    onPress={() => setShowPassword((prev) => !prev)}
+                    hitSlop={10}
+                    style={styles.trailingBtn}
+                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? (
+                      <EyeOff size={17} color={colors.inkSecondary} strokeWidth={2} />
+                    ) : (
+                      <Eye size={17} color={colors.inkSecondary} strokeWidth={2} />
+                    )}
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Inline Structured Error Banner */}
+              {errorState && errorMeta && (
+                <View
+                  style={[
+                    styles.errorBanner,
+                    errorMeta.tone === 'warning'
+                      ? styles.errorBannerWarning
+                      : styles.errorBannerDanger,
+                  ]}
+                  accessibilityRole="alert"
+                >
+                  <errorMeta.Icon
+                    size={17}
+                    color={errorMeta.tone === 'warning' ? colors.accent : colors.danger}
+                    strokeWidth={2}
+                    style={styles.errorIcon}
+                  />
+                  <View style={styles.errorTextWrap}>
+                    <Text
+                      style={[
+                        styles.errorTitle,
+                        { color: errorMeta.tone === 'warning' ? colors.accent : colors.danger },
+                      ]}
+                    >
+                      {errorMeta.title}
+                    </Text>
+                    <Text style={styles.errorMessage}>{errorState.message}</Text>
                   </View>
                 </View>
+              )}
 
-                {/* Inline Structured Error Banner */}
-                {errorState && errorMeta && (
-                  <View
-                    style={[
-                      styles.errorBanner,
-                      errorMeta.tone === 'warning'
-                        ? styles.errorBannerWarning
-                        : styles.errorBannerDanger,
-                    ]}
-                    accessibilityRole="alert"
-                  >
-                    <errorMeta.Icon
-                      size={17}
-                      color={errorMeta.tone === 'warning' ? colors.accent : colors.danger}
-                      strokeWidth={2}
-                      style={styles.errorIcon}
-                    />
-                    <View style={styles.errorTextWrap}>
-                      <Text
-                        style={[
-                          styles.errorTitle,
-                          { color: errorMeta.tone === 'warning' ? colors.accent : colors.danger },
-                        ]}
-                      >
-                        {errorMeta.title}
-                      </Text>
-                      <Text style={styles.errorMessage}>{errorState.message}</Text>
-                    </View>
-                  </View>
-                )}
-
-                {/* Primary Sign In Button */}
-                <Pressable
-                  onPress={handleSubmit}
-                  disabled={submitting}
-                  style={({ pressed }) => [
-                    styles.submitButton,
-                    pressed && !submitting && styles.submitButtonPressed,
-                    submitting && styles.submitButtonDisabled,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Sign in"
-                >
-                  {submitting ? (
-                    <ActivityIndicator size="small" color={colors.inkOnBrand} />
-                  ) : (
-                    <>
-                      <Text style={styles.submitButtonText}>Sign in</Text>
-                      <ArrowRight size={17} color={colors.inkOnBrand} strokeWidth={2.2} />
-                    </>
-                  )}
-                </Pressable>
-
-                {/* Biometric Login Divider + Button */}
-                {showBiometrics && (
+              {/* Primary Sign In Button */}
+              <Pressable
+                onPress={handleSubmit}
+                disabled={submitting}
+                style={({ pressed }) => [
+                  styles.submitButton,
+                  pressed && !submitting && styles.submitButtonPressed,
+                  submitting && styles.submitButtonDisabled,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Sign in"
+              >
+                {submitting ? (
+                  <ActivityIndicator size="small" color={colors.inkOnBrand} />
+                ) : (
                   <>
-                    <View style={styles.orRow}>
-                      <View style={styles.orLine} />
-                      <Text style={styles.orText}>OR</Text>
-                      <View style={styles.orLine} />
-                    </View>
-
-                    <Pressable
-                      onPress={handleBiometricLogin}
-                      disabled={submitting}
-                      style={({ pressed }) => [
-                        styles.biometricBtn,
-                        pressed && !submitting && styles.biometricBtnPressed,
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Sign in with ${biometricCapability.label}`}
-                    >
-                      <Fingerprint size={18} color={colors.accent} strokeWidth={2} />
-                      <Text style={styles.biometricBtnText}>
-                        Continue with {biometricCapability.label}
-                      </Text>
-                    </Pressable>
+                    <Text style={styles.submitButtonText}>Sign in</Text>
+                    <ArrowRight size={17} color={colors.inkOnBrand} strokeWidth={2.2} />
                   </>
                 )}
-              </View>
+              </Pressable>
+
+              {/* Biometric Login Divider + Button */}
+              {showBiometrics && (
+                <>
+                  <View style={styles.orRow}>
+                    <View style={styles.orLine} />
+                    <Text style={styles.orText}>OR</Text>
+                    <View style={styles.orLine} />
+                  </View>
+
+                  <Pressable
+                    onPress={handleBiometricLogin}
+                    disabled={submitting}
+                    style={({ pressed }) => [
+                      styles.biometricBtn,
+                      pressed && !submitting && styles.biometricBtnPressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Sign in with ${biometricCapability.label}`}
+                  >
+                    <Fingerprint size={18} color={colors.accent} strokeWidth={2} />
+                    <Text style={styles.biometricBtnText}>
+                      Continue with {biometricCapability.label}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
             </View>
 
             {/* Clean Enterprise Security Footer */}
@@ -480,31 +476,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     color: colors.inkSecondary,
   },
-  formCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    overflow: 'hidden',
-  },
-  cardAccentLine: {
-    height: 2,
-    width: '100%',
-    backgroundColor: colors.brandMuted,
-    opacity: 0.85,
-  },
-  cardBody: {
-    padding: spacing.xl,
+  formSection: {
     gap: spacing.lg,
   },
   cardHeader: {
     gap: 4,
-    marginBottom: 2,
+    marginBottom: 4,
   },
   cardTitle: {
-    fontSize: 22,
+    fontSize: 26,
     fontWeight: '800',
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
     color: colors.ink,
   },
   cardSubtitle: {
@@ -527,13 +509,13 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceInput,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
   },
   inputWrapperFocused: {
     borderColor: colors.borderFocus,
-    backgroundColor: '#0A1B33',
+    backgroundColor: colors.surfaceElevated,
   },
   inputIcon: {
     marginRight: 10,
