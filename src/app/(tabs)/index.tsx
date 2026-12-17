@@ -184,10 +184,10 @@ export default function HomeTabScreen() {
               accessibilityLabel="Time In"
             >
               {isPunching ? (
-                <ActivityIndicator size="small" color={colors.inkOnBrand} />
+                <ActivityIndicator size="small" color={colors.ground} />
               ) : (
                 <>
-                  <LocateFixed size={18} color={colors.inkOnBrand} strokeWidth={2.2} />
+                  <LocateFixed size={18} color={colors.ground} strokeWidth={2.2} />
                   <Text style={styles.primaryBtnText}>Time In</Text>
                 </>
               )}
@@ -473,22 +473,22 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   primaryBtn: {
-    height: 50,
+    height: 52,
     borderRadius: radius.md,
-    backgroundColor: colors.brandMuted,
+    backgroundColor: colors.ink,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   primaryBtnPressed: {
-    backgroundColor: colors.brandPressed,
+    opacity: 0.88,
     transform: [{ scale: 0.99 }],
   },
   primaryBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: colors.inkOnBrand,
+    color: colors.ground,
   },
   timeOutBtn: {
     height: 50,

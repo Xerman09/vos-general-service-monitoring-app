@@ -172,7 +172,7 @@ export default function TabsLayout() {
                   accessibilityState={{ selected: isActive }}
                 >
                   <View style={[styles.centerButton, isActive && styles.centerButtonActive]}>
-                    <Plus size={22} color={colors.inkOnBrand} strokeWidth={2.4} />
+                    <Plus size={22} color={colors.ground} strokeWidth={2.6} />
                   </View>
                 </Pressable>
               );
@@ -348,17 +348,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   centerButton: {
-    width: 50,
-    height: 38,
-    borderRadius: radius.md,
-    backgroundColor: colors.brandMuted,
+    width: 48,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(147, 197, 253, 0.35)',
   },
   centerButtonActive: {
-    backgroundColor: colors.brandPressed,
-    borderColor: colors.accent,
+    backgroundColor: colors.accent,
   },
 });

@@ -436,10 +436,10 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
                             ]}
                           >
                             {isBusy ? (
-                              <ActivityIndicator size="small" color={colors.inkOnBrand} />
+                              <ActivityIndicator size="small" color={colors.ground} />
                             ) : (
                               <>
-                                <CheckCircle2 size={13} color={colors.inkOnBrand} strokeWidth={2.2} />
+                                <CheckCircle2 size={13} color={colors.ground} strokeWidth={2.4} />
                                 <Text style={styles.completeBtnText}>
                                   {photos.length > 0 ? 'Mark Complete' : 'Attach & Complete'}
                                 </Text>
@@ -535,10 +535,10 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
                 ]}
               >
                 {savingCompletion ? (
-                  <ActivityIndicator size="small" color={colors.inkOnBrand} />
+                  <ActivityIndicator size="small" color={colors.ground} />
                 ) : (
                   <>
-                    <CheckCircle2 size={16} color={colors.inkOnBrand} strokeWidth={2.2} />
+                    <CheckCircle2 size={16} color={colors.ground} strokeWidth={2.4} />
                     <Text style={styles.confirmCompleteText}>Confirm Complete</Text>
                   </>
                 )}
@@ -878,12 +878,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: radius.sm,
-    backgroundColor: colors.brandMuted,
+    backgroundColor: colors.ink,
   },
   completeBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.inkOnBrand,
+    color: colors.ground,
   },
   reopenBtn: {
     flexDirection: 'row',
@@ -999,7 +999,7 @@ const styles = StyleSheet.create({
   confirmCompleteBtn: {
     height: 48,
     borderRadius: radius.md,
-    backgroundColor: colors.brandMuted,
+    backgroundColor: colors.ink,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1009,7 +1009,7 @@ const styles = StyleSheet.create({
   confirmCompleteText: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.inkOnBrand,
+    color: colors.ground,
   },
   lightboxOverlay: {
     flex: 1,

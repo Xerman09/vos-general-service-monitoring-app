@@ -217,10 +217,9 @@ export default function AddActivityScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerBlock}>
-          <Text style={styles.kicker}>TASKS & ACTIVITIES</Text>
-          <Text style={styles.title}>New Task</Text>
+          <Text style={styles.title}>New task</Text>
           <Text style={styles.subtitle}>
-            Log or schedule a service task. Attach proof photos to mark it complete.
+            Log or schedule a service task. Attach photos to mark it complete.
           </Text>
         </View>
 
@@ -234,10 +233,10 @@ export default function AddActivityScreen() {
           </View>
         )}
 
-        <View style={styles.card}>
+        <View style={styles.formSection}>
           {/* 1. Task / Activity Name */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>TASK / ACTIVITY NAME</Text>
+            <Text style={styles.label}>Task name</Text>
             <View
               style={[
                 styles.inputShell,
@@ -246,8 +245,8 @@ export default function AddActivityScreen() {
             >
               <Briefcase
                 size={16}
-                color={focusedField === 'name' ? colors.borderFocus : colors.inkMuted}
-                strokeWidth={2}
+                color={focusedField === 'name' ? colors.ink : colors.inkMuted}
+                strokeWidth={1.9}
               />
               <TextInput
                 style={styles.inputInner}
@@ -267,7 +266,7 @@ export default function AddActivityScreen() {
 
           {/* 2. Requested By */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>REQUESTED BY</Text>
+            <Text style={styles.label}>Requested by</Text>
             <View
               style={[
                 styles.inputShell,
@@ -276,8 +275,8 @@ export default function AddActivityScreen() {
             >
               <User
                 size={16}
-                color={focusedField === 'requestedBy' ? colors.borderFocus : colors.inkMuted}
-                strokeWidth={2}
+                color={focusedField === 'requestedBy' ? colors.ink : colors.inkMuted}
+                strokeWidth={1.9}
               />
               <TextInput
                 style={styles.inputInner}
@@ -297,7 +296,7 @@ export default function AddActivityScreen() {
 
           {/* 3. Schedule (Optional) */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>SCHEDULE (OPTIONAL)</Text>
+            <Text style={styles.label}>Schedule</Text>
             <View style={styles.chipRow}>
               {(
                 [
@@ -331,8 +330,8 @@ export default function AddActivityScreen() {
               >
                 <CalendarClock
                   size={16}
-                  color={focusedField === 'schedule' ? colors.borderFocus : colors.accent}
-                  strokeWidth={2}
+                  color={focusedField === 'schedule' ? colors.ink : colors.accent}
+                  strokeWidth={1.9}
                 />
                 <TextInput
                   style={[styles.inputInner, styles.tabular]}
@@ -350,7 +349,7 @@ export default function AddActivityScreen() {
 
           {/* 4. Description */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>DESCRIPTION</Text>
+            <Text style={styles.label}>Notes</Text>
             <View
               style={[
                 styles.textAreaShell,
@@ -375,7 +374,7 @@ export default function AddActivityScreen() {
 
           {/* 5. Initial Task Status */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>STATUS</Text>
+            <Text style={styles.label}>Status</Text>
             <View style={styles.statusRow}>
               <Pressable
                 onPress={() => {
@@ -435,7 +434,7 @@ export default function AddActivityScreen() {
           <View style={styles.fieldGroup}>
             <View style={styles.labelRow}>
               <Text style={styles.label}>
-                ATTACHMENTS {status === 'completed' ? '(REQUIRED)' : '(OPTIONAL)'}
+                Photos {status === 'completed' ? '(required)' : '(optional)'}
               </Text>
               {attachments.length > 0 && (
                 <Text style={styles.attachCount}>{attachments.length} selected</Text>
@@ -508,13 +507,13 @@ export default function AddActivityScreen() {
             ]}
           >
             {submitting ? (
-              <ActivityIndicator size="small" color={colors.inkOnBrand} />
+              <ActivityIndicator size="small" color={colors.ground} />
             ) : (
               <>
                 <Text style={styles.submitBtnText}>
-                  {schedulePreset !== 'none' ? 'Schedule Task' : 'Save Task'}
+                  {schedulePreset !== 'none' ? 'Schedule task' : 'Save task'}
                 </Text>
-                <ArrowRight size={17} color={colors.inkOnBrand} strokeWidth={2.2} />
+                <ArrowRight size={17} color={colors.ground} strokeWidth={2.2} />
               </>
             )}
           </Pressable>
@@ -583,13 +582,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.ink,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.lg,
+  formSection: {
+    gap: 18,
   },
   fieldGroup: {
     gap: 8,
@@ -600,9 +594,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+    fontSize: 13,
+    fontWeight: '600',
     color: colors.inkSecondary,
   },
   attachCount: {
@@ -674,20 +667,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 48,
+    height: 50,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surfaceInput,
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
   },
   inputShellFocused: {
-    borderColor: colors.borderFocus,
-    backgroundColor: '#0A1B33',
+    borderColor: colors.ink,
+    backgroundColor: colors.surfaceElevated,
   },
   inputInner: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.ink,
     paddingVertical: 0,
   },
@@ -695,11 +688,11 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   textAreaShell: {
-    minHeight: 88,
+    minHeight: 92,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surfaceInput,
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
@@ -787,17 +780,17 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
   submitBtn: {
-    height: 50,
+    height: 54,
     borderRadius: radius.md,
-    backgroundColor: colors.brandMuted,
+    backgroundColor: colors.ink,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 2,
+    marginTop: 4,
   },
   submitBtnPressed: {
-    backgroundColor: colors.brandPressed,
+    opacity: 0.88,
     transform: [{ scale: 0.99 }],
   },
   submitBtnDisabled: {
@@ -806,7 +799,7 @@ const styles = StyleSheet.create({
   submitBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    letterSpacing: 0.2,
-    color: colors.inkOnBrand,
+    letterSpacing: -0.1,
+    color: colors.ground,
   },
 });
