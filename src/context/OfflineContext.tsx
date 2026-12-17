@@ -14,8 +14,8 @@ import { env } from '../config/env';
 import { loadSyncQueue } from '../services/offlineStore';
 import { runOfflineSync } from '../services/syncEngine';
 
-const SERVER_PING_TIMEOUT_MS = 3000;
-const AUTO_SYNC_POLL_MS = 15000;
+const SERVER_PING_TIMEOUT_MS = 3500;
+const AUTO_SYNC_POLL_MS = 10000; // Retry failed syncs / probe server every 10s
 
 async function pingVosServer(): Promise<boolean> {
   const controller = new AbortController();
@@ -174,14 +174,14 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [checkServerAndAutoSync]);
 
-  // While there are pending items, probe VOS server every 15s and auto-sync immediately once reachable
+  // Whenever server is unreachable OR items remain queued, probe & auto-resync every 10s
   useEffect(() => {
-    if (pendingCount === 0) return;
+    if (isServerReachable && pendingCount === 0) return;
     const timer = setInterval(() => {
       checkServerAndAutoSync();
     }, AUTO_SYNC_POLL_MS);
     return () => clearInterval(timer);
-  }, [pendingCount, checkServerAndAutoSync]);
+  }, [isServerReachable, pendingCount, checkServerAndAutoSync]);
 
   const value = useMemo(
     () => ({

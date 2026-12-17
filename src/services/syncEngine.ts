@@ -18,14 +18,16 @@ export interface SyncRunResult {
   syncedCount: number;
   remainingCount: number;
   hadErrors: boolean;
+  lastError: string | null;
 }
 
 let activeSyncPromise: Promise<SyncRunResult> | null = null;
 
 /**
- * Flushes the durable FIFO offline queue in order.
- * - Maps temporary offline `log_id` values (< 0) to the real server `log_id` once TIME_IN syncs.
- * - Stops gracefully on network failure and keeps remaining items queued for the next retry.
+ * Flushes the durable offline queue cleanly:
+ * - Maps temporary offline `log_id` values (< 0) to real server `log_id` once TIME_IN syncs.
+ * - Avoids head-of-line blocking: one failing item does not stall unrelated items behind it.
+ * - Drops already-completed duplicate punches (HTTP 409) so they don't loop forever.
  */
 export function runOfflineSync(): Promise<SyncRunResult> {
   if (activeSyncPromise) return activeSyncPromise;
@@ -33,18 +35,27 @@ export function runOfflineSync(): Promise<SyncRunResult> {
   activeSyncPromise = (async () => {
     let queue = await loadSyncQueue();
     if (queue.length === 0) {
-      return { syncedCount: 0, remainingCount: 0, hadErrors: false };
+      return { syncedCount: 0, remainingCount: 0, hadErrors: false, lastError: null };
     }
 
     let syncedCount = 0;
     let hadErrors = false;
+    let lastError: string | null = null;
     const remaining: OfflineQueueItem[] = [];
+    const failedTempLogIds = new Set<number>();
 
     for (let i = 0; i < queue.length; i++) {
       const item = queue[i];
 
       if (item.type === 'PUNCH') {
         const p = item.payload;
+
+        // If this TIME_OUT depends on an unsynced TIME_IN that just failed, keep it queued
+        if (p.action === 'TIME_OUT' && p.tempLogId < 0 && failedTempLogIds.has(p.tempLogId)) {
+          remaining.push(item);
+          continue;
+        }
+
         const res = await punchAttendance({
           action: p.action,
           userId: p.userId,
@@ -57,15 +68,19 @@ export function runOfflineSync(): Promise<SyncRunResult> {
         });
 
         if (!res.ok) {
+          // If shift is already completed on the server, don't retry forever
+          if (res.message.toLowerCase().includes('already completed')) {
+            continue;
+          }
           hadErrors = true;
-          // Preserve strict chronological order by keeping this and all subsequent items
-          remaining.push(...queue.slice(i));
-          break;
+          lastError = res.message;
+          if (p.tempLogId < 0) failedTempLogIds.add(p.tempLogId);
+          remaining.push(item);
+          continue;
         }
 
         syncedCount++;
 
-        // If this was an offline TIME_IN with a negative tempLogId, remap remaining items
         if (p.tempLogId < 0 && res.log.log_id > 0) {
           const rest = remapLogIdInQueue(queue.slice(i + 1), p.tempLogId, res.log.log_id);
           queue = [...queue.slice(0, i + 1), ...rest];
@@ -73,6 +88,7 @@ export function runOfflineSync(): Promise<SyncRunResult> {
           const cached = await loadCachedAttendance(p.userId, p.logDate);
           if (cached) {
             await saveCachedAttendance(p.userId, p.logDate, {
+              ...cached,
               log: res.log,
               trail: cached.trail.map((pt) =>
                 pt.logId === p.tempLogId ? { ...pt, logId: res.log.log_id } : pt
@@ -96,7 +112,6 @@ export function runOfflineSync(): Promise<SyncRunResult> {
       if (item.type === 'GPS_BATCH') {
         const validPoints = item.payload.points.filter((pt) => pt.logId > 0);
         if (validPoints.length === 0) {
-          // Still waiting on an unsynced TIME_IN; keep queued
           remaining.push(item);
           continue;
         }
@@ -112,13 +127,13 @@ export function runOfflineSync(): Promise<SyncRunResult> {
 
         if (!res.ok) {
           hadErrors = true;
-          remaining.push(...queue.slice(i));
-          break;
+          lastError = res.message;
+          remaining.push(item);
+          continue;
         }
 
         syncedCount++;
 
-        // Mark synced in cached trail
         const cached = await loadCachedAttendance(item.payload.userId, item.payload.logDate);
         if (cached) {
           const syncedTempIds = new Set(validPoints.map((pt) => pt.tempId));
@@ -145,12 +160,11 @@ export function runOfflineSync(): Promise<SyncRunResult> {
             )
           );
         } else if (remoteRes.tableMissing) {
-          // Table not created in Directus yet — keep stored locally without blocking queue
           continue;
         } else {
           hadErrors = true;
-          remaining.push(...queue.slice(i));
-          break;
+          lastError = remoteRes.message;
+          remaining.push(item);
         }
         continue;
       }
@@ -172,8 +186,8 @@ export function runOfflineSync(): Promise<SyncRunResult> {
           continue;
         } else {
           hadErrors = true;
-          remaining.push(...queue.slice(i));
-          break;
+          lastError = remoteRes.message;
+          remaining.push(item);
         }
         continue;
       }
@@ -193,8 +207,8 @@ export function runOfflineSync(): Promise<SyncRunResult> {
           continue;
         } else {
           hadErrors = true;
-          remaining.push(...queue.slice(i));
-          break;
+          lastError = remoteRes.message;
+          remaining.push(item);
         }
       }
     }
@@ -204,6 +218,7 @@ export function runOfflineSync(): Promise<SyncRunResult> {
       syncedCount,
       remainingCount: remaining.length,
       hadErrors,
+      lastError,
     };
   })().finally(() => {
     activeSyncPromise = null;

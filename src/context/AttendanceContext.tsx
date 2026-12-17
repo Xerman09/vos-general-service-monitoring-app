@@ -141,7 +141,7 @@ function buildTrailFromGeotags(geotags: AttendanceGeotag[]): MovementPoint[] {
 
 export function AttendanceProvider({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
-  const { isOnline, syncVersion, refreshPendingCount, triggerSync } = useOffline();
+  const { isOnline, isServerReachable, syncVersion, refreshPendingCount, triggerSync } = useOffline();
 
   const [todayLog, setTodayLog] = useState<AttendanceLog | null>(null);
   const [rawHistory, setRawHistory] = useState<AttendanceLog[]>([]);
@@ -163,8 +163,8 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   const isOnlineRef = useRef(isOnline);
 
   useEffect(() => {
-    isOnlineRef.current = isOnline;
-  }, [isOnline]);
+    isOnlineRef.current = isOnline && isServerReachable;
+  }, [isOnline, isServerReachable]);
 
   const isTimedIn = Boolean(todayLog?.time_in && !todayLog?.time_out);
   const isCompletedToday = Boolean(todayLog?.time_in && todayLog?.time_out);
@@ -262,6 +262,13 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       isFlushingRef.current = false;
     }
   }, [session, refreshPendingCount]);
+
+  // Immediately flush any in-memory GPS buffer when VOS server becomes reachable again
+  useEffect(() => {
+    if (isOnline && isServerReachable && pendingQueueRef.current.length > 0) {
+      flushPendingQueue();
+    }
+  }, [isOnline, isServerReachable, flushPendingQueue]);
 
   const stopTracking = useCallback(() => {
     if (watcherRef.current) {
