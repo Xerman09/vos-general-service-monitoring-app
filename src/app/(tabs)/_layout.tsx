@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -29,7 +29,8 @@ import { VosLogo } from '../../components/VosLogo';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { useTheme } from '../../context/ThemeContext';
+import { radius, spacing, type ThemeColors } from '../../theme/tokens';
 
 type TabRoute = '/' | '/monitor' | '/create' | '/alerts' | '/profile';
 
@@ -61,6 +62,8 @@ export default function TabsLayout() {
   const { session, isHydrating } = useAuth();
   const { isOnline, isServerReachable, isSyncing, pendingCount, forceSync } = useOffline();
   const { isTimedIn, gpsWarning, retryGps } = useAttendance();
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
   const { width } = useWindowDimensions();
@@ -86,7 +89,7 @@ export default function TabsLayout() {
         style={[styles.shell, isWideWeb && styles.shellMobileFrame]}
         edges={['top', 'bottom']}
       >
-        <StatusBar style="light" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <AppHeader title={getScreenTitle(pathname)} onOpenDrawer={() => setDrawerOpen(true)} />
 
         {(!isOnline || !isServerReachable || pendingCount > 0) && (
@@ -207,7 +210,8 @@ export default function TabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   outerBackdrop: {
     flex: 1,
     backgroundColor: colors.ground,

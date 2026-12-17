@@ -30,7 +30,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 
 import { useActivities } from '../context/ActivityContext';
-import { colors, radius, spacing } from '../theme/tokens';
+import { useTheme } from '../context/ThemeContext';
+import { radius, spacing, type ThemeColors } from '../theme/tokens';
 import type {
   ActivityAttachment,
   ActivityAttachmentDraft,
@@ -67,6 +68,8 @@ interface ActivityFeedProps {
 
 export function ActivityFeed({ activities }: ActivityFeedProps) {
   const { setActivityStatus } = useActivities();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [filter, setFilter] = useState<FeedFilter>('all');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -629,7 +632,8 @@ export function ActivityFeed({ activities }: ActivityFeedProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   section: {
     gap: spacing.md,
   },

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   AlertTriangle,
@@ -11,7 +11,8 @@ import {
 import { EmptyState } from '../../components/EmptyState';
 import { GpsTrackMap } from '../../components/GpsTrackMap';
 import { useAttendance } from '../../context/AttendanceContext';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { useTheme } from '../../context/ThemeContext';
+import { radius, spacing, type ThemeColors } from '../../theme/tokens';
 import { formatTimeDisplay } from '../../types/attendance';
 
 function formatDistance(meters: number): string {
@@ -32,6 +33,8 @@ function formatElapsed(timeIn: string | null | undefined, timeOut: string | null
 }
 
 export default function MonitorTabScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const {
     todayLog,
     isTimedIn,
@@ -267,7 +270,8 @@ export default function MonitorTabScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   container: {
     padding: spacing.lg,
     gap: spacing.lg,

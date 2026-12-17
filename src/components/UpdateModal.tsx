@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   Linking,
@@ -13,8 +13,9 @@ import {
 } from 'react-native';
 import { ArrowRight, ArrowUpCircle, Download, X } from 'lucide-react-native';
 
+import { useTheme } from '../context/ThemeContext';
 import { checkForAppUpdate, type AppUpdateInfo } from '../services/updateService';
-import { colors, radius, spacing } from '../theme/tokens';
+import { radius, spacing, type ThemeColors } from '../theme/tokens';
 
 /**
  * Checks for a newer GitHub Release on every app launch and whenever the app
@@ -22,6 +23,8 @@ import { colors, radius, spacing } from '../theme/tokens';
  * the current active session — reopening the app shows the popup again.
  */
 export function UpdateModal() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [visible, setVisible] = useState(false);
   const appStateRef = useRef<string>(AppState.currentState ?? 'active');
@@ -167,7 +170,8 @@ export function UpdateModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(4, 11, 22, 0.72)',

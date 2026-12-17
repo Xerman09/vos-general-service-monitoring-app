@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -29,8 +29,9 @@ import { router } from 'expo-router';
 import { useActivities } from '../../context/ActivityContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { requireActiveGpsFix } from '../../services/locationService';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../theme/tokens';
 import type { ActivityAttachmentDraft, ActivityStatus } from '../../types/activity';
 import { getLocalDateString, getLocalDateTimeString } from '../../types/attendance';
 
@@ -54,6 +55,8 @@ export default function AddActivityScreen() {
   const { session } = useAuth();
   const { todayLog, currentCoords } = useAttendance();
   const { addActivity } = useActivities();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [name, setName] = useState('');
   const [requestedBy, setRequestedBy] = useState('');
@@ -523,7 +526,8 @@ export default function AddActivityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   flex: {
     flex: 1,
   },

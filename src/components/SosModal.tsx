@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -22,8 +22,9 @@ import {
 import { useAttendance } from '../context/AttendanceContext';
 import { useAuth } from '../context/AuthContext';
 import { useSos } from '../context/SosContext';
+import { useTheme } from '../context/ThemeContext';
 import { requireActiveGpsFix } from '../services/locationService';
-import { colors, radius, spacing } from '../theme/tokens';
+import { radius, spacing, type ThemeColors } from '../theme/tokens';
 import { getLocalDateTimeString } from '../types/attendance';
 import type { SosAlert, SosCategory } from '../types/sos';
 import { getUserFullName } from '../types/user';
@@ -40,6 +41,8 @@ export function SosModal() {
   const { session } = useAuth();
   const { currentCoords } = useAttendance();
   const { modalOpen, closeSosModal, sendSos } = useSos();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [category, setCategory] = useState<SosCategory>('Safety');
   const [note, setNote] = useState('');
@@ -263,7 +266,8 @@ export function SosModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(4, 11, 22, 0.78)',

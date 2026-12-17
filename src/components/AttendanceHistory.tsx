@@ -9,7 +9,8 @@ import {
   Paperclip,
 } from 'lucide-react-native';
 
-import { colors, radius, spacing } from '../theme/tokens';
+import { useTheme } from '../context/ThemeContext';
+import { radius, spacing, type ThemeColors } from '../theme/tokens';
 import type { ServiceActivity } from '../types/activity';
 import { formatTimeDisplay, getLocalDateString, type AttendanceLog } from '../types/attendance';
 
@@ -42,7 +43,10 @@ function computeDuration(timeIn: string | null, timeOut: string | null): string 
   return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
 }
 
-function getStatusColor(status: string): { bg: string; border: string; text: string } {
+function getStatusColor(
+  status: string,
+  colors: ThemeColors
+): { bg: string; border: string; text: string } {
   const normalized = status.toLowerCase();
   if (normalized === 'on time') {
     return {
@@ -73,6 +77,8 @@ function getStatusColor(status: string): { bg: string; border: string; text: str
 }
 
 export function AttendanceHistory({ logs, activities }: AttendanceHistoryProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const today = getLocalDateString();
   const [showAll, setShowAll] = useState(false);
   const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({
@@ -123,7 +129,7 @@ export function AttendanceHistory({ logs, activities }: AttendanceHistoryProps) 
 
       <View style={styles.listCard}>
         {visibleLogs.map((item, idx) => {
-          const statusStyle = getStatusColor(item.status || 'On Time');
+          const statusStyle = getStatusColor(item.status || 'On Time', colors);
           const duration = computeDuration(item.time_in, item.time_out);
           const approvalLabel = (item.approve_status || 'pending').toLowerCase();
           const dayActivities = activitiesByDate[item.log_date] ?? [];
@@ -246,7 +252,8 @@ export function AttendanceHistory({ logs, activities }: AttendanceHistoryProps) 
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   section: {
     gap: spacing.md,
   },

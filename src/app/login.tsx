@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -20,7 +20,9 @@ import {
   EyeOff,
   Fingerprint,
   Lock,
+  Moon,
   ShieldAlert,
+  Sun,
   UserX,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -30,7 +32,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { VosLogo } from '../components/VosLogo';
 import { useAuth } from '../context/AuthContext';
-import { colors, radius, spacing } from '../theme/tokens';
+import { useTheme } from '../context/ThemeContext';
+import { radius, spacing, type ThemeColors } from '../theme/tokens';
 import type { AuthErrorCode } from '../types/user';
 
 function getErrorMeta(code: AuthErrorCode): {
@@ -65,6 +68,8 @@ export default function LoginScreen() {
   const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { width } = useWindowDimensions();
   const isWideWeb = Platform.OS === 'web' && width > 560;
+  const { colors, isDark, toggleTheme } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -123,7 +128,7 @@ export default function LoginScreen() {
         style={[styles.shell, isWideWeb && styles.shellMobileFrame]}
         edges={['top', 'bottom']}
       >
-        <StatusBar style="light" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
 
         <KeyboardAvoidingView
           style={styles.flex}
@@ -134,6 +139,22 @@ export default function LoginScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            {/* Top-Right Theme Toggle */}
+            <View style={styles.topUtilityRow}>
+              <Pressable
+                onPress={toggleTheme}
+                hitSlop={10}
+                style={({ pressed }) => [styles.themeBtn, pressed && { opacity: 0.75 }]}
+                accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              >
+                {isDark ? (
+                  <Sun size={17} color={colors.accent} strokeWidth={2} />
+                ) : (
+                  <Moon size={17} color={colors.ink} strokeWidth={2} />
+                )}
+              </Pressable>
+            </View>
+
             {/* Top Brand Header — Centered */}
             <View style={styles.brandRow}>
               <VosLogo size={46} variant="mark" tone="dark" />
@@ -304,7 +325,22 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+  topUtilityRow: {
+    alignItems: 'flex-end',
+    marginBottom: -12,
+  },
+  themeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   outerBackdrop: {
     flex: 1,
     backgroundColor: colors.ground,

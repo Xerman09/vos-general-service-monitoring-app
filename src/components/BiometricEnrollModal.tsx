@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Fingerprint, X } from 'lucide-react-native';
 
 import { useAuth } from '../context/AuthContext';
-import { colors, radius, spacing } from '../theme/tokens';
+import { useTheme } from '../context/ThemeContext';
+import { radius, spacing, type ThemeColors } from '../theme/tokens';
 
 /**
  * Shown once right after a successful password login on devices with enrolled biometrics.
@@ -15,6 +16,8 @@ export function BiometricEnrollModal() {
     acceptBiometricEnrollment,
     dismissBiometricOffer,
   } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [enabling, setEnabling] = useState(false);
 
   if (!pendingBiometricOffer || !biometricCapability.available) {
@@ -93,7 +96,8 @@ export function BiometricEnrollModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(4, 11, 22, 0.74)',

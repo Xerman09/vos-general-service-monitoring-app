@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -23,7 +23,8 @@ import { AttendanceHistory } from '../../components/AttendanceHistory';
 import { useActivities } from '../../context/ActivityContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { useTheme } from '../../context/ThemeContext';
+import { radius, spacing, type ThemeColors } from '../../theme/tokens';
 import { formatTimeDisplay, getLocalDateString } from '../../types/attendance';
 import { getUserFullName } from '../../types/user';
 
@@ -39,6 +40,8 @@ function formatLiveClock(date: Date): string {
 export default function HomeTabScreen() {
   const { session } = useAuth();
   const { activities } = useActivities();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const {
     todayLog,
     attendanceHistory,
@@ -184,10 +187,10 @@ export default function HomeTabScreen() {
               accessibilityLabel="Time In"
             >
               {isPunching ? (
-                <ActivityIndicator size="small" color={colors.ground} />
+                <ActivityIndicator size="small" color={colors.brand} />
               ) : (
                 <>
-                  <LocateFixed size={18} color={colors.ground} strokeWidth={2.2} />
+                  <LocateFixed size={18} color={colors.brand} strokeWidth={2.2} />
                   <Text style={styles.primaryBtnText}>Time In</Text>
                 </>
               )}
@@ -295,7 +298,8 @@ export default function HomeTabScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   container: {
     padding: spacing.lg,
     gap: spacing.lg,
@@ -475,7 +479,7 @@ const styles = StyleSheet.create({
   primaryBtn: {
     height: 52,
     borderRadius: radius.md,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.inkOnBrand,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -488,7 +492,7 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: colors.ground,
+    color: colors.brand,
   },
   timeOutBtn: {
     height: 50,

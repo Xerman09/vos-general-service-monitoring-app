@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Fingerprint, LogOut } from 'lucide-react-native';
+import { Fingerprint, LogOut, Moon, Sun } from 'lucide-react-native';
 import { router } from 'expo-router';
 
 import { useAuth } from '../../context/AuthContext';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { useTheme } from '../../context/ThemeContext';
+import { radius, spacing, type ThemeColors } from '../../theme/tokens';
 import { getUserFullName, getUserInitials, isTruthyFlag } from '../../types/user';
 
 export default function ProfileTabScreen() {
@@ -15,6 +16,8 @@ export default function ProfileTabScreen() {
     biometricEnrolledEmail,
     disableBiometricLogin,
   } = useAuth();
+  const { colors, isDark, toggleTheme } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [signingOut, setSigningOut] = useState(false);
 
   if (!session) return null;
@@ -74,15 +77,41 @@ export default function ProfileTabScreen() {
       </View>
 
       <View style={styles.recordCard}>
-        <RecordRow label="Email" value={user.user_email} />
-        <RecordRow label="Contact" value={user.user_contact || '—'} />
+        <RecordRow label="Email" value={user.user_email} styles={styles} />
+        <RecordRow label="Contact" value={user.user_contact || '—'} styles={styles} />
         <RecordRow
           label="Location"
           value={
             [user.user_brgy, user.user_city, user.user_province].filter(Boolean).join(', ') || '—'
           }
+          styles={styles}
         />
-        <RecordRow label="Date of Hire" value={user.user_dateOfHire || '—'} isLast />
+        <RecordRow label="Date of Hire" value={user.user_dateOfHire || '—'} isLast styles={styles} />
+      </View>
+
+      {/* Appearance (Light / Dark Mode) */}
+      <View style={styles.biometricCard}>
+        <View style={styles.biometricLeft}>
+          <View style={styles.biometricIcon}>
+            {isDark ? (
+              <Moon size={18} color={colors.accent} strokeWidth={2} />
+            ) : (
+              <Sun size={18} color={colors.accent} strokeWidth={2} />
+            )}
+          </View>
+          <View style={styles.biometricInfo}>
+            <Text style={styles.biometricTitle}>Appearance</Text>
+            <Text style={styles.biometricSub}>
+              {isDark ? 'Midnight Navy (Dark Mode)' : 'Executive Light Mode'}
+            </Text>
+          </View>
+        </View>
+        <Pressable
+          onPress={toggleTheme}
+          style={({ pressed }) => [styles.disableBtn, pressed && { opacity: 0.8 }]}
+        >
+          <Text style={styles.disableText}>{isDark ? 'Light' : 'Dark'}</Text>
+        </Pressable>
       </View>
 
       {/* Biometric Security Status */}
@@ -129,10 +158,12 @@ function RecordRow({
   label,
   value,
   isLast = false,
+  styles,
 }: {
   label: string;
   value: string;
   isLast?: boolean;
+  styles: ReturnType<typeof createStyles>;
 }) {
   return (
     <View style={[styles.recordRow, !isLast && styles.recordRowBorder]}>
@@ -144,7 +175,8 @@ function RecordRow({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   container: {
     padding: spacing.lg,
     gap: spacing.lg,

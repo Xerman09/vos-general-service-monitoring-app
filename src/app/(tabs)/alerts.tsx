@@ -1,16 +1,19 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AlertTriangle, BellOff, ShieldAlert } from 'lucide-react-native';
 
 import { EmptyState } from '../../components/EmptyState';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useSos } from '../../context/SosContext';
-import { colors, radius, spacing } from '../../theme/tokens';
+import { useTheme } from '../../context/ThemeContext';
+import { radius, spacing, type ThemeColors } from '../../theme/tokens';
 import { formatTimeDisplay } from '../../types/attendance';
 
 export default function AlertsTabScreen() {
   const { alerts, openSosModal } = useSos();
   const { trackingGaps } = useAttendance();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const hasAnyAlerts = alerts.length > 0 || trackingGaps.length > 0;
 
@@ -113,7 +116,8 @@ export default function AlertsTabScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   container: {
     padding: spacing.lg,
     gap: spacing.lg,
