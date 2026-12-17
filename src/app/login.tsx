@@ -334,13 +334,13 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 28,
-    paddingTop: 32,
-    paddingBottom: 28,
+    paddingTop: 28,
+    paddingBottom: 24,
     justifyContent: 'space-between',
   },
   brandRow: {
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   brandName: {
     fontSize: 18,
@@ -354,8 +354,8 @@ const styles = StyleSheet.create({
     color: colors.inkMuted,
   },
   formArea: {
-    paddingVertical: spacing.xl,
-    gap: 20,
+    paddingVertical: 16,
+    gap: 18,
   },
   headingBlock: {
     alignItems: 'center',
