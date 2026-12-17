@@ -16,11 +16,18 @@ import {
   CalendarClock,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Image as ImageIcon,
   Trash2,
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
+
+import {
+  ScheduleCalendarPicker,
+  formatScheduleSummary,
+} from '../../components/ScheduleCalendarPicker';
 
 import { useActivities } from '../../context/ActivityContext';
 import { useAttendance } from '../../context/AttendanceContext';
@@ -60,10 +67,8 @@ export default function AddActivityScreen() {
   const [status, setStatus] = useState<ActivityStatus>('pending');
   const [schedulePreset, setSchedulePreset] = useState<SchedulePreset>('none');
   const [scheduledFor, setScheduledFor] = useState('');
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [attachments, setAttachments] = useState<ActivityAttachmentDraft[]>([]);
-  const [focusedField, setFocusedField] = useState<
-    'name' | 'requestedBy' | 'description' | 'schedule' | null
-  >(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [successNote, setSuccessNote] = useState<string | null>(null);
@@ -73,11 +78,17 @@ export default function AddActivityScreen() {
     setFormError(null);
     if (preset === 'none') {
       setScheduledFor('');
+      setCalendarOpen(false);
     } else if (preset === 'today' || preset === 'tomorrow') {
       setScheduledFor(buildPresetSchedule(preset));
       setStatus('pending');
-    } else if (!scheduledFor) {
-      setScheduledFor(buildPresetSchedule('today'));
+      setCalendarOpen(false);
+    } else {
+      if (!scheduledFor) {
+        setScheduledFor(buildPresetSchedule('today'));
+      }
+      setStatus('pending');
+      setCalendarOpen(true);
     }
   }
 
@@ -192,6 +203,7 @@ export default function AddActivityScreen() {
       setStatus('pending');
       setSchedulePreset('none');
       setScheduledFor('');
+      setCalendarOpen(false);
       setAttachments([]);
       setSuccessNote(
         schedulePreset !== 'none'
@@ -238,8 +250,6 @@ export default function AddActivityScreen() {
               }}
               placeholder="e.g. Generator oil inspection"
               placeholderTextColor={colors.inkMuted}
-              onFocus={() => setFocusedField('name')}
-              onBlur={() => setFocusedField(null)}
               editable={!submitting}
             />
           </View>
@@ -257,8 +267,6 @@ export default function AddActivityScreen() {
               }}
               placeholder="Name or department"
               placeholderTextColor={colors.inkMuted}
-              onFocus={() => setFocusedField('requestedBy')}
-              onBlur={() => setFocusedField(null)}
               editable={!submitting}
             />
           </View>
@@ -276,8 +284,6 @@ export default function AddActivityScreen() {
               multiline
               numberOfLines={3}
               textAlignVertical="top"
-              onFocus={() => setFocusedField('description')}
-              onBlur={() => setFocusedField(null)}
               editable={!submitting}
             />
           </View>
@@ -311,24 +317,37 @@ export default function AddActivityScreen() {
           </View>
 
           {schedulePreset !== 'none' && (
-            <View
-              style={[
-                styles.scheduleInputRow,
-                focusedField === 'schedule' && styles.scheduleInputFocused,
-              ]}
-            >
-              <CalendarClock size={16} color={colors.accent} strokeWidth={1.9} />
-              <TextInput
-                style={[styles.sheetInput, styles.tabular]}
-                value={scheduledFor}
-                onChangeText={setScheduledFor}
-                placeholder="YYYY-MM-DD HH:mm"
-                placeholderTextColor={colors.inkMuted}
-                onFocus={() => setFocusedField('schedule')}
-                onBlur={() => setFocusedField(null)}
-                editable={!submitting}
-              />
-            </View>
+            <>
+              <Pressable
+                onPress={() => setCalendarOpen((prev) => !prev)}
+                style={({ pressed }) => [
+                  styles.scheduleSummaryRow,
+                  pressed && { opacity: 0.85 },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Open schedule calendar"
+              >
+                <CalendarClock size={17} color={colors.accent} strokeWidth={1.9} />
+                <Text style={styles.scheduleSummaryText}>
+                  {formatScheduleSummary(scheduledFor)}
+                </Text>
+                {calendarOpen ? (
+                  <ChevronUp size={17} color={colors.inkMuted} strokeWidth={1.9} />
+                ) : (
+                  <ChevronDown size={17} color={colors.inkMuted} strokeWidth={1.9} />
+                )}
+              </Pressable>
+
+              {calendarOpen && (
+                <ScheduleCalendarPicker
+                  value={scheduledFor}
+                  onChange={(next) => {
+                    setScheduledFor(next);
+                    if (schedulePreset !== 'custom') setSchedulePreset('custom');
+                  }}
+                />
+              )}
+            </>
           )}
         </View>
 
@@ -589,7 +608,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       color: colors.ink,
       fontWeight: '600',
     },
-    scheduleInputRow: {
+    scheduleSummaryRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
@@ -599,11 +618,11 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       paddingHorizontal: 14,
       ...cardElevation(isDark),
     },
-    scheduleInputFocused: {
-      borderWidth: 1,
-      borderColor: colors.accent,
-    },
-    tabular: {
+    scheduleSummaryText: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.ink,
       fontVariant: ['tabular-nums'],
     },
     proofHint: {
