@@ -250,9 +250,9 @@ export async function startGpsWatcher(
 
   const sub = await Location.watchPositionAsync(
     {
-      accuracy: Location.Accuracy.High,
+      accuracy: Location.Accuracy.BestForNavigation,
       distanceInterval: 8,
-      timeInterval: 5000,
+      timeInterval: 2500,
     },
     (pos) => {
       const checked = validatePositionIntegrity({

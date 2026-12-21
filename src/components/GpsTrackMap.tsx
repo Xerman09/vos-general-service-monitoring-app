@@ -195,6 +195,9 @@ function buildMapHtml(initialPayload: string): string {
       if (!hasInitializedView) {
         fitRoute();
         hasInitializedView = true;
+      } else if (isLive && tip) {
+        // Smoothly follow live movement (Strava-style) while keeping user's zoom level
+        map.panTo(tip, { animate: true, duration: 0.6 });
       }
     }
 

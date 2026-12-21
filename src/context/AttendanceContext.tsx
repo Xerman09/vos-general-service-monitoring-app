@@ -52,8 +52,8 @@ import { useOffline } from './OfflineContext';
 
 // Optimization tuning constants (Strava-style vehicle + walking support)
 const MIN_MOVEMENT_METERS = 8;
-const MAX_ACCEPTED_ACCURACY_METERS = 40;
-const MAX_REALISTIC_SPEED_MPS = 55; // ~200 km/h cap
+const MAX_ACCEPTED_ACCURACY_METERS = 65; // Reliable inside cars/vans while rejecting indoor drift
+const MAX_REALISTIC_SPEED_MPS = 55; // ~198 km/h cap
 const MIN_POINT_INTERVAL_MS = 2000; // 2s cadence for smooth vehicle cornering
 const BATCH_FLUSH_SIZE = 6;
 const BATCH_FLUSH_INTERVAL_MS = 30000;

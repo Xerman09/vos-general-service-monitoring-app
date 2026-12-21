@@ -21,8 +21,8 @@ export const BACKGROUND_GPS_TASK = 'VOS_BACKGROUND_GPS_TRACKING';
 const ACTIVE_SHIFT_META_KEY = 'vos_active_shift_meta_v1';
 
 const MIN_MOVEMENT_METERS = 8;
-const MAX_ACCEPTED_ACCURACY_METERS = 40;
-const MAX_REALISTIC_SPEED_MPS = 55;
+const MAX_ACCEPTED_ACCURACY_METERS = 65; // Allows fixes inside metal-roofed cars/vans while still blocking indoor cell-tower drift
+const MAX_REALISTIC_SPEED_MPS = 55; // ~198 km/h cap (covers all road vehicles, blocks GPS teleports)
 const MIN_POINT_INTERVAL_MS = 2000;
 export const GAP_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes without heartbeat => shutdown/offline gap
 
@@ -283,11 +283,11 @@ export async function startBackgroundGpsService(meta: ActiveShiftMeta): Promise<
   if (alreadyRunning) return true;
 
   await Location.startLocationUpdatesAsync(BACKGROUND_GPS_TASK, {
-    accuracy: Location.Accuracy.High,
+    accuracy: Location.Accuracy.BestForNavigation,
     distanceInterval: 8,
-    timeInterval: 5000,
-    deferredUpdatesInterval: 20000,
-    deferredUpdatesDistance: 8,
+    timeInterval: 2500,
+    deferredUpdatesInterval: 10000,
+    deferredUpdatesDistance: 10,
     showsBackgroundLocationIndicator: true,
     pausesUpdatesAutomatically: false,
     foregroundService: {
