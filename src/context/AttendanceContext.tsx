@@ -36,6 +36,7 @@ import {
   saveCachedAttendanceHistory,
 } from '../services/offlineStore';
 import {
+  ATTENDANCE_SOURCE,
   classifyMovementMode,
   extractLatLng,
   getLocalDateString,
@@ -657,6 +658,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
         image_time_out: null,
         status: 'On Time',
         approve_status: 'pending',
+        source: ATTENDANCE_SOURCE,
       };
 
       await enqueueSyncItem({

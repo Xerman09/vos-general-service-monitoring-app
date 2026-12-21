@@ -1,4 +1,8 @@
-import type { AttendanceGeotag, AttendanceLog } from '../../../types/attendance';
+import {
+  ATTENDANCE_SOURCE,
+  type AttendanceGeotag,
+  type AttendanceLog,
+} from '../../../types/attendance';
 
 function getDirectusConfig() {
   const baseUrl = (
@@ -93,6 +97,7 @@ export async function POST(request: Request): Promise<Response> {
           body: JSON.stringify({
             time_in: existing.time_in ?? body.timestamp,
             status: 'On Time',
+            source: ATTENDANCE_SOURCE,
           }),
         });
         if (!patchRes.ok) {
@@ -114,6 +119,7 @@ export async function POST(request: Request): Promise<Response> {
             time_in: body.timestamp,
             status: 'On Time',
             approve_status: 'pending',
+            source: ATTENDANCE_SOURCE,
           }),
         });
         if (!createRes.ok) {

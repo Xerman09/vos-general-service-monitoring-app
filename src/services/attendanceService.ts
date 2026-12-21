@@ -1,7 +1,11 @@
 import { Platform } from 'react-native';
 
 import { env } from '../config/env';
-import type { AttendanceGeotag, AttendanceLog } from '../types/attendance';
+import {
+  ATTENDANCE_SOURCE,
+  type AttendanceGeotag,
+  type AttendanceLog,
+} from '../types/attendance';
 
 function getDirectusHeaders() {
   return {
@@ -178,6 +182,7 @@ export async function punchAttendance(params: {
           body: JSON.stringify({
             time_in: existing.time_in ?? params.timestamp,
             status: 'On Time',
+            source: ATTENDANCE_SOURCE,
           }),
         });
         if (!patchRes.ok) {
@@ -195,6 +200,7 @@ export async function punchAttendance(params: {
             time_in: params.timestamp,
             status: 'On Time',
             approve_status: 'pending',
+            source: ATTENDANCE_SOURCE,
           }),
         });
         if (!createRes.ok) {

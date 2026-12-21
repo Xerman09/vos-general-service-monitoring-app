@@ -12,6 +12,8 @@ export type AttendanceStatus =
 
 export type ApproveStatus = 'pending' | 'approved' | 'rejected' | 'Pending' | 'Approved' | 'Rejected';
 
+export const ATTENDANCE_SOURCE = 'VOS_GSM_MOBILE' as const;
+
 export interface AttendanceLog {
   log_id: number;
   user_id: number;
@@ -29,6 +31,7 @@ export interface AttendanceLog {
   created_at?: string;
   updated_at?: string;
   approve_status: ApproveStatus;
+  source?: string | null;
 }
 
 /**
