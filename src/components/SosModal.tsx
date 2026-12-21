@@ -16,6 +16,8 @@ import {
   MessageSquare,
   PhoneCall,
   ShieldAlert,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react-native';
 
@@ -28,6 +30,7 @@ import { radius, spacing, type ThemeColors } from '../theme/tokens';
 import { getLocalDateTimeString } from '../types/attendance';
 import type { SosAlert, SosCategory } from '../types/sos';
 import { getUserFullName } from '../types/user';
+import { SosSirenPlayer } from './SosSirenPlayer';
 
 const SOS_CATEGORIES: SosCategory[] = [
   'Medical',
@@ -47,6 +50,7 @@ export function SosModal() {
   const [category, setCategory] = useState<SosCategory>('Safety');
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
+  const [sirenActive, setSirenActive] = useState(false);
   const [sentResult, setSentResult] = useState<{
     alert: SosAlert;
     synced: boolean;
@@ -59,6 +63,7 @@ export function SosModal() {
   const emergencyNumber = user.emergency_contact_number?.trim() || '911';
 
   function handleClose() {
+    setSirenActive(false);
     setSentResult(null);
     setNote('');
     setCategory('Safety');
@@ -67,6 +72,7 @@ export function SosModal() {
 
   async function handleSendSos() {
     if (sending) return;
+    setSirenActive(true);
     setSending(true);
     try {
       let lat = currentCoords?.latitude ?? null;
@@ -125,6 +131,7 @@ export function SosModal() {
       onRequestClose={handleClose}
       statusBarTranslucent
     >
+      <SosSirenPlayer active={sirenActive} />
       <View style={styles.overlay}>
         <View style={styles.card}>
           {/* Header */}
@@ -157,6 +164,29 @@ export function SosModal() {
               </Text>
 
               <View style={styles.quickContactRow}>
+                <Pressable
+                  onPress={() => setSirenActive((prev) => !prev)}
+                  style={({ pressed }) => [
+                    styles.sirenToggleBtn,
+                    sirenActive && styles.sirenToggleBtnActive,
+                    pressed && { opacity: 0.9 },
+                  ]}
+                >
+                  {sirenActive ? (
+                    <VolumeX size={16} color={colors.danger} strokeWidth={2.2} />
+                  ) : (
+                    <Volume2 size={16} color={colors.ink} strokeWidth={2.2} />
+                  )}
+                  <Text
+                    style={[
+                      styles.sirenToggleText,
+                      sirenActive && { color: colors.danger },
+                    ]}
+                  >
+                    {sirenActive ? 'Silence Alarm Siren' : 'Sound Alarm Siren'}
+                  </Text>
+                </Pressable>
+
                 <Pressable
                   onPress={handleCallEmergency}
                   style={({ pressed }) => [styles.callBtn, pressed && { opacity: 0.9 }]}
@@ -495,5 +525,25 @@ const createStyles = (colors: ThemeColors) =>
     fontSize: 13,
     fontWeight: '600',
     color: colors.inkSecondary,
+  },
+  sirenToggleBtn: {
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  sirenToggleBtnActive: {
+    backgroundColor: colors.dangerTint,
+    borderColor: colors.dangerBorder,
+  },
+  sirenToggleText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.ink,
   },
 });
