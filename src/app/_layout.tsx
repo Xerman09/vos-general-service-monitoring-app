@@ -14,6 +14,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '../tasks/backgroundLocationTask';
 import { BiometricEnrollModal } from '../components/BiometricEnrollModal';
+import { GpsEnforcementModal } from '../components/GpsEnforcementModal';
 import { SosModal } from '../components/SosModal';
 import { UpdateModal } from '../components/UpdateModal';
 import { ActivityProvider } from '../context/ActivityContext';
@@ -105,6 +106,7 @@ function ThemedAppShell() {
                 }}
               />
               <BiometricEnrollModal />
+              <GpsEnforcementModal />
               <SosModal />
               <UpdateModal />
             </SosProvider>

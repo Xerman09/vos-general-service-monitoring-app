@@ -91,7 +91,7 @@ export interface TrackingGapEvent {
   startedAt: string; // YYYY-MM-DDTHH:mm:ss
   resumedAt: string; // YYYY-MM-DDTHH:mm:ss
   durationMinutes: number;
-  reason: 'DEVICE_OFFLINE_OR_SHUTDOWN';
+  reason: 'DEVICE_OFFLINE_OR_SHUTDOWN' | 'GPS_DISABLED_DURING_SHIFT';
 }
 
 export function getLocalDateString(date = new Date()): string {

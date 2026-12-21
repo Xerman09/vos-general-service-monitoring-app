@@ -48,29 +48,53 @@ export default function AlertsTabScreen() {
         <>
           {trackingGaps.length > 0 && (
             <View style={styles.listSection}>
-              <Text style={styles.sectionTitle}>Signal gaps</Text>
+              <Text style={styles.sectionTitle}>GPS & signal alerts</Text>
               <View style={styles.listSheet}>
-                {trackingGaps.map((gap, idx) => (
-                  <View
-                    key={gap.id}
-                    style={[
-                      styles.row,
-                      idx < trackingGaps.length - 1 && styles.rowBorder,
-                    ]}
-                  >
-                    <View style={styles.rowTop}>
-                      <View style={styles.inlineTitle}>
-                        <AlertTriangle size={14} color={colors.warning} strokeWidth={2} />
-                        <Text style={styles.rowTitle}>Offline / shutdown gap</Text>
+                {trackingGaps.map((gap, idx) => {
+                  const isGpsOff = gap.reason === 'GPS_DISABLED_DURING_SHIFT';
+                  return (
+                    <View
+                      key={gap.id}
+                      style={[
+                        styles.row,
+                        idx < trackingGaps.length - 1 && styles.rowBorder,
+                      ]}
+                    >
+                      <View style={styles.rowTop}>
+                        <View style={styles.inlineTitle}>
+                          <AlertTriangle
+                            size={14}
+                            color={isGpsOff ? colors.danger : colors.warning}
+                            strokeWidth={2}
+                          />
+                          <Text
+                            style={[
+                              styles.rowTitle,
+                              isGpsOff && { color: colors.danger },
+                            ]}
+                          >
+                            {isGpsOff
+                              ? 'GPS turned off during shift'
+                              : 'Offline / shutdown gap'}
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.gapDurText,
+                            isGpsOff && { color: colors.danger },
+                          ]}
+                        >
+                          {gap.durationMinutes} min
+                        </Text>
                       </View>
-                      <Text style={styles.gapDurText}>{gap.durationMinutes} min</Text>
+                      <Text style={styles.rowSub}>
+                        {isGpsOff ? 'Location was disabled' : 'Tracking paused'} from{' '}
+                        {formatTimeDisplay(gap.startedAt)} to{' '}
+                        {formatTimeDisplay(gap.resumedAt)}.
+                      </Text>
                     </View>
-                    <Text style={styles.rowSub}>
-                      Tracking paused from {formatTimeDisplay(gap.startedAt)} to{' '}
-                      {formatTimeDisplay(gap.resumedAt)}.
-                    </Text>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             </View>
           )}

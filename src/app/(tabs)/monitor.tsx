@@ -192,12 +192,13 @@ export default function MonitorTabScreen() {
               <View style={styles.gapHeader}>
                 <AlertTriangle size={15} color={colors.warning} strokeWidth={2} />
                 <Text style={styles.gapTitle}>
-                  Signal gaps ({trackingGaps.length})
+                  GPS / Signal gaps ({trackingGaps.length})
                 </Text>
               </View>
               {trackingGaps.map((gap) => (
                 <View key={gap.id} style={styles.gapRow}>
                   <Text style={styles.gapTime}>
+                    {gap.reason === 'GPS_DISABLED_DURING_SHIFT' ? 'GPS Off · ' : ''}
                     {formatTimeDisplay(gap.startedAt)} – {formatTimeDisplay(gap.resumedAt)}
                   </Text>
                   <Text style={styles.gapDuration}>{gap.durationMinutes} min</Text>

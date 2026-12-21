@@ -277,8 +277,13 @@ export async function startGpsWatcher(
     const stillOn = await Location.hasServicesEnabledAsync().catch(() => false);
     if (!stillOn) {
       onError('SERVICES_DISABLED', 'GPS was turned OFF. Location must remain ON while timed in.');
+      return;
     }
-  }, 8000);
+    const fgPerm = await Location.getForegroundPermissionsAsync().catch(() => null);
+    if (fgPerm && fgPerm.status !== 'granted') {
+      onError('PERMISSION_DENIED', 'Location permission was revoked. Re-enable GPS to continue your shift.');
+    }
+  }, 2000);
 
   return {
     stop: () => {

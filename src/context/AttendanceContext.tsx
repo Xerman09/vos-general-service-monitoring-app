@@ -23,6 +23,7 @@ import {
   type GpsBatchPoint,
 } from '../services/attendanceService';
 import {
+  isGpsEnabled,
   requireActiveGpsFix,
   startGpsWatcher,
   type WatchHandle,
@@ -72,6 +73,8 @@ interface AttendanceContextValue {
   isPunching: boolean;
   gpsActive: boolean;
   gpsWarning: string | null;
+  gpsViolationLocked: boolean;
+  isCheckingGps: boolean;
   actionError: string | null;
   currentCoords: GpsCoordinate | null;
   currentSpeedKmh: number;
@@ -149,6 +152,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   const [isPunching, setIsPunching] = useState(false);
   const [gpsActive, setGpsActive] = useState(false);
   const [gpsWarning, setGpsWarning] = useState<string | null>(null);
+  const [isCheckingGps, setIsCheckingGps] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [currentCoords, setCurrentCoords] = useState<GpsCoordinate | null>(null);
   const [movementTrail, setMovementTrail] = useState<MovementPoint[]>([]);
@@ -160,6 +164,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   const pendingQueueRef = useRef<QueuedPoint[]>([]);
   const isFlushingRef = useRef(false);
   const lastTrackedRef = useRef<{ lat: number; lng: number; time: number } | null>(null);
+  const gpsOffStartedAtRef = useRef<number | null>(null);
   const isOnlineRef = useRef(isOnline);
 
   useEffect(() => {
@@ -168,6 +173,27 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
 
   const isTimedIn = Boolean(todayLog?.time_in && !todayLog?.time_out);
   const isCompletedToday = Boolean(todayLog?.time_in && todayLog?.time_out);
+  const gpsViolationLocked = isTimedIn && Boolean(gpsWarning);
+
+  const recordGpsRestoredIfNeeded = useCallback(
+    (logId: number | undefined) => {
+      if (!gpsOffStartedAtRef.current || !logId) return;
+      const startedMs = gpsOffStartedAtRef.current;
+      gpsOffStartedAtRef.current = null;
+      const nowMs = Date.now();
+      const durationMinutes = Math.max(1, Math.round((nowMs - startedMs) / 60000));
+      const violation: TrackingGapEvent = {
+        id: `gps-off-${startedMs}-${nowMs}`,
+        logId,
+        startedAt: getLocalDateTimeString(new Date(startedMs)),
+        resumedAt: getLocalDateTimeString(new Date(nowMs)),
+        durationMinutes,
+        reason: 'GPS_DISABLED_DURING_SHIFT',
+      };
+      setTrackingGaps((prev) => [...prev, violation]);
+    },
+    []
+  );
 
   // Persist local snapshot whenever todayLog, movementTrail, or trackingGaps changes
   useEffect(() => {
@@ -442,6 +468,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
           setCurrentCoords(coords);
           setGpsActive(true);
           setGpsWarning(null);
+          recordGpsRestoredIfNeeded(logId);
 
           if (coords.accuracy !== null && coords.accuracy > MAX_ACCEPTED_ACCURACY_METERS) {
             return;
@@ -520,6 +547,9 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
         },
         (_reason, message) => {
           setGpsActive(false);
+          if (!gpsOffStartedAtRef.current) {
+            gpsOffStartedAtRef.current = Date.now();
+          }
           setGpsWarning(message);
         }
       );
@@ -529,7 +559,7 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
         setGpsActive(true);
       }
     },
-    [stopTracking, flushPendingQueue]
+    [stopTracking, flushPendingQueue, recordGpsRestoredIfNeeded]
   );
 
   useEffect(() => {
@@ -796,17 +826,63 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
   ]);
 
   const retryGps = useCallback(async () => {
-    setGpsWarning(null);
-    const check = await requireActiveGpsFix();
-    if (!check.ok) {
-      setGpsWarning(check.message);
+    setIsCheckingGps(true);
+    try {
+      const check = await requireActiveGpsFix();
+      if (!check.ok) {
+        if (isTimedIn && !gpsOffStartedAtRef.current) {
+          gpsOffStartedAtRef.current = Date.now();
+        }
+        setGpsActive(false);
+        setGpsWarning(check.message);
+        return;
+      }
+      setGpsWarning(null);
+      setCurrentCoords(check.coords);
+      recordGpsRestoredIfNeeded(todayLog?.log_id);
+      if (isTimedIn && todayLog?.log_id) {
+        await startTrackingForLog(todayLog.log_id);
+      }
+    } finally {
+      setIsCheckingGps(false);
+    }
+  }, [isTimedIn, todayLog?.log_id, startTrackingForLog, recordGpsRestoredIfNeeded]);
+
+  // Enforce GPS immediately when returning to the app while timed in, and auto-unlock once re-enabled
+  useEffect(() => {
+    if (!isTimedIn) {
+      gpsOffStartedAtRef.current = null;
       return;
     }
-    setCurrentCoords(check.coords);
-    if (isTimedIn && todayLog?.log_id) {
-      await startTrackingForLog(todayLog.log_id);
-    }
-  }, [isTimedIn, todayLog?.log_id, startTrackingForLog]);
+
+    const checkGpsNow = async () => {
+      const enabled = await isGpsEnabled();
+      if (!enabled) {
+        setGpsActive(false);
+        if (!gpsOffStartedAtRef.current) {
+          gpsOffStartedAtRef.current = Date.now();
+        }
+        setGpsWarning(
+          'Location Services are turned OFF. Turn GPS back ON to continue your shift.'
+        );
+      } else if (gpsWarning) {
+        await retryGps();
+      }
+    };
+
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        checkGpsNow();
+      }
+    });
+
+    const lockPoll = gpsWarning ? setInterval(checkGpsNow, 2500) : null;
+
+    return () => {
+      sub.remove();
+      if (lockPoll) clearInterval(lockPoll);
+    };
+  }, [isTimedIn, gpsWarning, retryGps]);
 
   const { totalDistanceMeters, vehicleDistanceMeters, walkingDistanceMeters, maxSpeedKmh } =
     useMemo(() => {
@@ -865,6 +941,8 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       isPunching,
       gpsActive,
       gpsWarning,
+      gpsViolationLocked,
+      isCheckingGps,
       actionError,
       currentCoords,
       currentSpeedKmh,
@@ -890,6 +968,8 @@ export function AttendanceProvider({ children }: { children: React.ReactNode }) 
       isPunching,
       gpsActive,
       gpsWarning,
+      gpsViolationLocked,
+      isCheckingGps,
       actionError,
       currentCoords,
       currentSpeedKmh,
